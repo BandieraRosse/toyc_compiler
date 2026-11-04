@@ -7,7 +7,7 @@ Toyc is a small, self-hosting C toolchain for Linux x86_64, descended from
 does not link libc; its runtime calls the Linux kernel directly. The repository
 also contains Tinylibc, example programs, and a small GPT-2 implementation.
 
-The `toyc-script` branch restores the pre-game library and application baseline
+The `main` branch restores the pre-game library and application baseline
 while retaining the latest complete compiler sources. The next development phase
 is a Toyc-built scripting interpreter for music, files, and console I/O.
 See the [maintenance index](docs/README.md) and [baseline record](docs/baseline.md).
