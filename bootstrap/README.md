@@ -9,13 +9,13 @@
 
 ## 用途
 
-`bootstrap/{toyc,toyas,toyld,toyar}` 是 Makefile 的默认工具链，
-`make` 即用它们全链自编译，唯一外部依赖是 `make` 本身。
+`bootstrap/{toyc,toyas,toyld,toyar}` 仅用于阶段性的种子自举检查。
+默认 `make` 使用 GCC 和 GNU binutils；`self-*` 目标使用构建出的 Toyc。
 
 ## 构建
 
 ```sh
-make                              # 自举构建
+make                              # GCC/binutils 构建工具链
 make update-bootstrap             # 用 build/ 产物更新种子
 make clean                        # 清除 build/
 ```
@@ -42,10 +42,9 @@ make test-toyld-self              # toyld 自链接 stage-1→stage-2 字节级�
 
 > **阶段性检查**：自举收敛验证仅在种子更新时（`make update-bootstrap`）执行，
 > 不要求每次代码改动后通过。种子可能滞后于最新代码（旧种子编译新源码
-> 可能崩溃或失败）——此时先 `make update-bootstrap` 更新种子再验证。
+> 可能崩溃或失败）。普通修改保留种子；只有有意更新种子时才运行更新命令。
 
 ## 历史
 
-种子最初由宿主机 C 编译器 + ld 编译生成。自 toyld 加入后，
-工具链从"零 gcc"演进到"零外部依赖"：`make` 即自举。
-字节级收敛证明种子与自编译版本完全等价，项目已彻底自举。
+种子最初由宿主机 C 编译器和链接器生成。仓库保留种子驱动的多阶段自举脚本，
+但默认构建使用宿主工具链。字节级收敛是否成立，以对应源码和种子的实际检查结果为准。

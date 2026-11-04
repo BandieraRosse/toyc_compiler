@@ -509,7 +509,8 @@ test-toyld-self: $(BUILD)/toyld $(BUILD)/toyc_rt.o $(BUILD)/toyc_rt_start.o
 		printf "\n$(GREEN)✓ toyld 自举验证通过$(RESET)\n"; \
 	else \
 		printf "\n$(RED)✗ toyld 自举验证失败$(RESET)\n"; \
-	fi
+	fi; \
+	[ "$$fail" -eq 0 ]
 
 # ─── 错误报告测试 ───────────────────────────────────────────
 

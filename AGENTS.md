@@ -4,6 +4,15 @@
 项目介绍以 `README.md` 为准；语言特性详情以 `toyc-c-features.md` 为准。不要在本
 文件复制测试通过数、日期或修复流水账，以免多个文档再次失去同步。
 
+维护文档统一从 [docs/README.md](docs/README.md) 进入。当前方向为 Toyc 编译的脚本解释器；
+基线来源见 [docs/baseline.md](docs/baseline.md)，后续工作见 [docs/script-plan.md](docs/script-plan.md)。
+除明确修复外，保留当前历史库和 Linux 应用版本，不恢复游戏时期的公共库更新。
+
+Windows 编辑文本使用显式 UTF-8，保留原文件 BOM 和换行符；优先使用小范围补丁。
+不得将非 ASCII PowerShell here-string 管道传入 Python。修改后检查 `git diff` 和
+`git diff --check`，不提交构建产物。Linux 构建与运行使用原生 Linux 或 WSL；
+音频实机结论必须在具有可用 ALSA 设备的 Linux 环境验证。
+
 ## 项目概况
 
 Toyc 是面向 Linux x86_64 的小型、自托管 C 工具链：

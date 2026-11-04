@@ -7,6 +7,11 @@ Toyc is a small, self-hosting C toolchain for Linux x86_64, descended from
 does not link libc; its runtime calls the Linux kernel directly. The repository
 also contains Tinylibc, example programs, and a small GPT-2 implementation.
 
+The `toyc-script` branch restores the pre-game library and application baseline
+while retaining the latest complete compiler sources. The next development phase
+is a Toyc-built scripting interpreter for music, files, and console I/O.
+See the [maintenance index](docs/README.md) and [baseline record](docs/baseline.md).
+
 ## Toolchain
 
 | Program | Purpose |
@@ -46,14 +51,14 @@ make update-bootstrap       # intentionally replace the versioned seeds
 ## Test
 
 ```sh
-make test               # 58 regular compile/run tests
-make test-selfhost      # 42 self-contained tests without toyc_rt
-make test-source        # 8 compiler source tests
-make test-lib           # 29 library compile units + 12 functional suites
-make test-error         # 16 diagnostic tests
-make test-toyld         # 42 link/run tests using toyld
-make test-toyar         # 5 archiver tests
-make test-toyld-archive # 2 archive-linking tests
+make test               # regular compile/run tests
+make test-selfhost      # self-contained tests without toyc_rt
+make test-source        # compiler source tests
+make test-lib           # library compilation and functional tests
+make test-error         # diagnostic tests
+make test-toyld         # link/run tests using toyld
+make test-toyar         # archiver tests
+make test-toyld-archive # archive-linking tests
 make test-toyld-self    # two-stage byte identity for toyld
 make test-llm           # 29 GPT-2 numerical/forward tests
 make test-llm-qwen2     # Qwen2 operators, checkpoint, and token-forward tests
@@ -94,7 +99,9 @@ produced valid Chinese output while advancing the KV cache.
 
 ### Verified on 2026-07-31
 
-The current run in a restricted container produced:
+These are historical baseline results, not validation of this branch.
+See the [baseline record](docs/baseline.md) for current validation.
+The original run in a restricted container produced:
 
 - `make test`: 58/58; `make test-source`: 8/8; `make test-error`: 16/16.
 - `make test-toyar`: 5/5; `make test-toyld-archive`: 2/2;
@@ -107,8 +114,8 @@ The current run in a restricted container produced:
   `procfs` suite sees `starttime=0` for container PID 1; its other 19/20
   assertions pass.
 
-Consequently, `make test-all` stops at `test-selfhost` in this environment and
-must not be reported as fully passing.
+That run stopped at `test-selfhost`. This branch includes the subsequent
+environment assertion adjustments.
 
 ## Layout
 

@@ -7,6 +7,10 @@ Toyc 是一个面向 Linux x86_64 的小型、自托管 C 工具链，源自
 libc，运行时直接使用 Linux 系统调用；仓库同时包含 Tinylibc、示例程序和一个小型
 GPT-2 实现。
 
+当前 `toyc-script` 主线恢复到游戏开发前的库与应用基线，并保留全部最新编译器源码。
+后续方向是由 Toyc 编译的简单脚本解释器，提供音乐播放、文件操作和输入输出。
+维护入口见 [docs/README.md](docs/README.md)，来源与验证边界见[基线记录](docs/baseline.md)。
+
 ## 工具链
 
 | 程序 | 用途 |
@@ -45,14 +49,14 @@ make update-bootstrap       # 有意更新种子；会修改跟踪的二进制
 ## 测试
 
 ```sh
-make test               # 58 个常规编译/运行测试
-make test-selfhost      # 42 个无 toyc_rt 的自包含测试
-make test-source        # 8 个编译器源码级测试
-make test-lib           # 29 个库编译单元 + 12 个功能套件
-make test-error         # 16 个诊断测试
-make test-toyld         # 42 个使用 toyld 的链接/运行测试
-make test-toyar         # 5 个归档器测试
-make test-toyld-archive # 2 个归档链接测试
+make test               # 常规编译/运行测试
+make test-selfhost      # 无 toyc_rt 的自包含测试
+make test-source        # 编译器源码级测试
+make test-lib           # 库编译和功能测试
+make test-error         # 诊断测试
+make test-toyld         # 使用 toyld 的链接/运行测试
+make test-toyar         # 归档器测试
+make test-toyld-archive # 归档链接测试
 make test-toyld-self    # toyld 两阶段字节一致性
 make test-llm           # 29 个 GPT-2 数值/前向传播测试
 make test-llm-qwen2     # Qwen2 算子、checkpoint 和单 token 前向测试
@@ -89,7 +93,7 @@ byte-level BPE prompt 编码、UTF-8 token 解码、采样和 KV-cache 推理。
 
 ### 2026-07-31 实测
 
-在受限容器中，本次运行结果为：
+以下是恢复基线携带的历史结果，不代表当前分支；当前验证见[基线记录](docs/baseline.md)。当时在受限容器中：
 
 - `make test`：58/58；`make test-source`：8/8；`make test-error`：16/16。
 - `make test-toyar`：5/5；`make test-toyld-archive`：2/2；
@@ -100,7 +104,7 @@ byte-level BPE prompt 编码、UTF-8 token 解码、采样和 KV-cache 推理。
 - `make test-lib`：编译 29/29，功能 11/12。`procfs` 套件读取容器 PID 1 时得到
   `starttime=0`，其余 19/20 个断言通过。
 
-因此本环境的 `make test-all` 会在 `test-selfhost` 处停止，不能标记为全绿。
+当时的 `make test-all` 在 `test-selfhost` 处停止；当前分支已迁入相关环境断言适配。
 
 ## 目录
 
