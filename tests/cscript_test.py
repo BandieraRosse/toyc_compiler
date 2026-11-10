@@ -36,7 +36,8 @@ class CscriptTest(unittest.TestCase):
             'exit "${CSCRIPT_TEST_EXIT:-0}"\n', encoding="utf-8")
         self.player.chmod(0o700)
         self.env = dict(os.environ, CSCRIPT_PLAYER=str(self.player),
-                        CSCRIPT_TEST_LOG=str(self.log), TERM="dumb")
+                        CSCRIPT_TEST_LOG=str(self.log), TERM="dumb", HOME=str(self.root))
+        (self.root / ".bashrc").write_text("PS1='Cscript $ '\n", encoding="utf-8")
         self.child = None
         self.master = None
         self.output = b""
@@ -210,7 +211,7 @@ class CscriptTest(unittest.TestCase):
         self.read_until(b'Cscript ')
         self.read_until(b'$ ')
 
-    def read_until(self, expected, timeout=5):
+    def read_until(self, expected, timeout=5, forbidden=None):
         end = time.monotonic() + timeout
         while expected not in self.output:
             if time.monotonic() >= end:
@@ -223,6 +224,8 @@ class CscriptTest(unittest.TestCase):
                         self.fail(f'terminal closed: {self.output!r}')
                     raise
                 self.output += data
+        if forbidden is not None:
+            self.assertNotIn(forbidden, self.output)
         self.output = self.output.split(expected, 1)[1]
 
     def send(self, command):
@@ -262,6 +265,40 @@ class CscriptTest(unittest.TestCase):
         self.send('printf "STATUS=%s\\n" "$?"\n')
         self.read_until(b'STATUS=1\r\n')
         self.wait_plays(3)
+        self.finish_shell()
+
+    def check_bashrc_hooks(self, hooks):
+        (self.root / '.bashrc').write_text(
+            "PS1='\\[\\e[32m\\]Cscript $ \\[\\e[0m\\]'\n"
+            "alias rc_alias='printf BASHRC_ALIAS_OK'\n" + hooks + '\n',
+            encoding='utf-8')
+        self.start_shell('print("RESULT", code)')
+        self.assertIn(b'\x1b[0m', self.output)
+        self.send('false\n')
+        self.read_until(b'HOOK=1\r\n')
+        self.read_until(b'RESULT 1')
+        self.send('rc_alias\n')
+        self.read_until(b'BASHRC_ALIAS_OK')
+        self.read_until(b'RESULT 0')
+        self.finish_shell()
+
+    def test_bashrc_scalar_prompt_command(self):
+        self.check_bashrc_hooks('PROMPT_COMMAND=\'printf "HOOK=%s\\n" "$?"; :\'')
+
+    def test_bashrc_array_prompt_command(self):
+        self.check_bashrc_hooks('PROMPT_COMMAND=(\'printf "HOOK=%s\\n" "$?"\' \':\')')
+
+    def test_shell_player_output_does_not_cover_prompt(self):
+        self.player.write_text(
+            '#!/bin/sh\nsleep .1\necho PLAYER_LOG\n'
+            'printf "%s\\n" "$1" >> "$CSCRIPT_TEST_LOG"\n', encoding='utf-8')
+        self.start_shell()
+        self.send('true\n')
+        self.read_until(b'$ ')
+        self.wait_plays(1)
+        self.send('printf "READY=%s\\n" "$?"\n')
+        self.read_until(b'READY=0\r\n', forbidden=b'PLAYER_LOG')
+        self.read_until(b'$ ')
         self.finish_shell()
 
     def test_bash_callback_state_and_ctrl_c(self):

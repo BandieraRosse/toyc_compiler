@@ -5,7 +5,7 @@
  * notification pipe is nonblocking at the writer: a burst must not stall Bash.
  * A dedicated fd keeps notifications separate from terminal input/output. */
 static const char *rc_script =
-    "PS1='Cscript \\w \\$ '\n"
+    "if [[ -r ~/.bashrc ]]; then source ~/.bashrc; fi\n"
     "_cscript_first=1\n"
     "_cscript_notify() {\n"
     "  local code=$?\n"
@@ -16,7 +16,8 @@ static const char *rc_script =
     "  fi\n"
     "  return \"$code\"\n"
     "}\n"
-    "PROMPT_COMMAND=_cscript_notify\n"
+    /* Run first to capture the command status before user prompt hooks. */
+    "PROMPT_COMMAND=(_cscript_notify \"${PROMPT_COMMAND[@]}\")\n"
     "exec 8<&-\n";
 
 static void close_pair(int *fds)

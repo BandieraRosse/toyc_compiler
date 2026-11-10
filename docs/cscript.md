@@ -29,7 +29,7 @@ build/cscript examples/cscript/play.cs
 
 ```sh
 build/cscript examples/cscript/sound-shell.cs
-# 在出现的 Cscript 提示符中依次输入：
+# 在启动的 Bash 提示符中依次输入：
 true
 false
 exit
@@ -89,13 +89,16 @@ print("Bash 已退出：", code)
 ## Bash 会话语义
 
 `shell()` 启动 `/bin/bash --noprofile --rcfile ... -i`，要求真实终端或 PTY。
-初版使用独立启动配置，不加载用户 `.bashrc` 和 profile，不修改父 Shell 的配置。
-钩子使用 `PROMPT_COMMAND`，保留上一条交互命令的最终退出状态，首次提示符不通知。
+启动时先加载可读的 `~/.bashrc`，再追加 Cscript 设置；保留用户提示符、别名和颜色配置。
+不加载登录 profile，不修改 `.bashrc` 文件或父 Shell 的配置。
+钩子加入 `PROMPT_COMMAND` 数组首位，兼容原有字符串或数组配置；先捕获命令退出码，
+再执行用户已有钩子。首次提示符不通知；用户钩子仍按 Bash 原有语义执行。
 启动配置经继承管道读取，不创建临时启动文件；fd 9 保留作通知通道，请勿重定向或关闭。
 
 Bash 与解释器并行运行：同步播放只阻塞解释器回调，终端仍可输入。回调依次执行，
 一批通知合并为最新状态；管道写端非阻塞，极端高频事件可能丢弃。它适合短提示音，
-不保证逐条命令的审计完整性。回调中的 `print` 或播放器日志可能在提示符后出现。
+不保证逐条命令的审计完整性。声音 Shell 内播放器标准输出重定向到 `/dev/null`，避免普通播放日志覆盖提示符；
+独立 `play()` 保留输出。回调中的 `print` 和标准错误诊断仍可能在提示符后出现。
 
 `false; true` 的最终状态为 0；管道遵循 Bash 自身配置；后台任务结束不单独通知；
 直接 `exit` 不产生下一次提示符，因此不播放退出音。Ctrl+C 产生的非零状态也会

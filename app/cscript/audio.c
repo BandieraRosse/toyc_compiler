@@ -37,6 +37,12 @@ int cs_play(struct Context *ctx,const char *path)
         tlibc_sigaction(SIGTERM,(void (*)(int))0);
         nullfd=__openat(AT_FDCWD,"/dev/null",O_RDONLY,0);
         if (nullfd>=0) { __dup2(nullfd,0); if (nullfd) __close(nullfd); }
+        /* Background playback must not print over Bash's active prompt. */
+        if (ctx->shell_pid) {
+            nullfd=__openat(AT_FDCWD,"/dev/null",O_WRONLY,0);
+            if (nullfd<0 || __dup2(nullfd,1)<0) __exit_group(126);
+            if (nullfd!=1) __close(nullfd);
+        }
         argv[0]=ctx->player; argv[1]=absolute; argv[2]=NULL;
         __execve(ctx->player,argv,global_envp);
         __fprintf(2,"cscript: cannot execute player: %s\n",ctx->player);
