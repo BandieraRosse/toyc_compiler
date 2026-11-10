@@ -131,3 +131,11 @@ bootstrap/       versioned bootstrap seeds
 
 See [toyc-c-features.md](toyc-c-features.md) for detailed language feature
 notes and [bootstrap/README.md](bootstrap/README.md) for seed details.
+
+### Music playback on WSL
+
+Build with `make self-app-mp3_player`, then run
+`./build/mp3_player_self Godknows.mp3`. When `WSL_DISTRO_NAME` or
+`WSL_INTEROP` is present, the player pipes its decoded S16_LE PCM to
+`/usr/bin/paplay`. This requires WSLg audio and `pulseaudio-utils`, with
+`PULSE_SERVER` supplied by WSLg. An explicit PCM device argument selects ALSA.

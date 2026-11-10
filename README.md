@@ -120,3 +120,10 @@ bootstrap/       版本控制内的自举种子
 
 更细的语言特性记录见 [toyc-c-features.md](toyc-c-features.md)，种子说明见
 [bootstrap/README.md](bootstrap/README.md)。
+
+### WSL 音乐播放
+
+`make self-app-mp3_player` 后运行 `./build/mp3_player_self Godknows.mp3`。
+播放器检测 `WSL_DISTRO_NAME` 或 `WSL_INTEROP`，自动将自行解码的 S16_LE PCM
+通过管道交给 `/usr/bin/paplay`，需要 WSLg 音频服务及 `pulseaudio-utils`。
+`PULSE_SERVER` 由 WSLg 环境提供；指定 PCM 设备参数时仍使用 ALSA。

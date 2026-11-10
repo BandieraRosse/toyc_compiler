@@ -11,6 +11,7 @@
  *              音频线程（从环形缓冲读取 → ALSA PCM 写入）
  *
  * 基于 minimp3 (public domain) 解码，ALSA PCM 直写输出。
+ * WSL 自动通过 /usr/bin/paplay 输出原始 PCM，需要 pulseaudio-utils 和 WSLg。
  * 不依赖 libc/libasound，仅通过 syscall 操作 ALSA 内核接口。
  *
  * 用法：
@@ -563,6 +564,77 @@ static void *audio_thread_func(void *arg)
 
 /* ── 主逻辑 ── */
 
+/* WSLg exposes PulseAudio rather than an ALSA kernel device.  Keep MP3
+ * decoding freestanding; paplay is only the optional PCM output adapter. */
+static int play_pulse(struct mp3_player *p, mp3d_sample_t *pcm, int samples)
+{
+    int fds[2];
+    char rate[32];
+    snprintf(rate, sizeof(rate), "--rate=%d", p->mp3_rate);
+    if (__pipe2(fds, 0) < 0) return 1;
+    int child = __fork();
+    if (child < 0) {
+        __close(fds[0]);
+        __close(fds[1]);
+        return 1;
+    }
+    if (child == 0) {
+        __close(fds[1]);
+        if (__dup2(fds[0], 0) < 0) __exit(126);
+        if (fds[0] != 0) __close(fds[0]);
+        char *args[6];
+        args[0] = "/usr/bin/paplay";
+        args[1] = "--raw";
+        args[2] = "--format=s16le";
+        args[3] = rate;
+        args[4] = p->mp3_channels == 1 ? "--channels=1" : "--channels=2";
+        args[5] = NULL;
+        __execve(args[0], args, global_envp);
+        __printf("mp3_player: WSL 输出需要 /usr/bin/paplay (pulseaudio-utils)\n");
+        __exit(127);
+    }
+    __close(fds[0]);
+    struct sigaction ignore, previous;
+    memset(&ignore, 0, sizeof(ignore));
+    ignore.sa_handler = (void (*)(int))1; /* SIG_IGN */
+    __sigaction(SIGPIPE, &ignore, &previous);
+    __printf("mp3_player: WSL/PulseAudio 输出 (paplay)\n");
+    int failed = 0;
+    for (;;) {
+        int bytes = samples * p->mp3_channels * 2;
+        int pos = 0;
+        while (pos < bytes) {
+            long n = __write(fds[1], (char *)pcm + pos, bytes - pos);
+            if (n == -EINTR) continue;
+            if (n <= 0) { failed = 1; break; }
+            pos += (int)n;
+        }
+        if (failed) break;
+        p->total_frames += samples;
+        if (p->file_pos >= p->file_len) break;
+        samples = mp3dec_decode_frame(&p->dec, p->file_buf + p->file_pos,
+                     p->file_len - p->file_pos, pcm, &p->info);
+        if (p->info.frame_bytes <= 0) break;
+        p->file_pos += p->info.frame_bytes;
+        if (samples && (p->info.hz != p->mp3_rate ||
+                        p->info.channels != p->mp3_channels)) {
+            failed = 1;
+            break;
+        }
+    }
+    __close(fds[1]);
+    int status = 0;
+    int waited;
+    do { waited = __waitpid(child, &status, 0); } while (waited == -EINTR);
+    __sigaction(SIGPIPE, &previous, NULL);
+    if (failed || waited < 0 || status != 0) {
+        __printf("mp3_player: PulseAudio 输出失败，请检查 WSLg 音频服务和 PULSE_SERVER\n");
+        return 1;
+    }
+    __printf("mp3_player: 播放完成 — %d 帧\n", p->total_frames);
+    return 0;
+}
+
 static int play_mp3(struct mp3_player *p)
 {
     int ret;
@@ -659,6 +731,11 @@ static int play_mp3(struct mp3_player *p)
              p->info.bitrate_kbps, p->info.layer);
 
     /* ── 2. 打开音频设备 ── */
+
+    if (!p->dev_path &&
+        (get_env_var(global_envp, "WSL_DISTRO_NAME") ||
+         get_env_var(global_envp, "WSL_INTEROP")))
+        return play_pulse(p, first_pcm, first_samples);
 
     ret = open_audio(p);
     if (ret < 0)
