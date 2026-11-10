@@ -1,4 +1,4 @@
-// Put success.mp3 and failed.mp3 beside this script.
+// Bundled sounds: success.mp3 = Man!; failed.mp3 = What can I say?
 fn command_finished(code) {
     if code == 0 {
         play("success.mp3")

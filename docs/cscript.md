@@ -24,8 +24,8 @@ WSL 音频沿用播放器已有的 `paplay`/WSLg 路径。
 build/cscript examples/cscript/play.cs
 ```
 
-声音 Shell：将两段短 MP3 分别放到 `examples/cscript/success.mp3` 和
-`examples/cscript/failed.mp3`，执行：
+声音 Shell 已附带成功音效 Man!（`examples/cscript/success.mp3`）和
+失败音效 What can I say?（`examples/cscript/failed.mp3`），执行：
 
 ```sh
 build/cscript examples/cscript/sound-shell.cs

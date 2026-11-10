@@ -49,7 +49,7 @@ make test-cscript        # GCC/Toyc builds; requires Python 3, Bash and a PTY
 build/cscript examples/cscript/sound-shell.cs
 ```
 
-Place `success.mp3` and `failed.mp3` beside the script first. Run `true` and
+The demo includes `success.mp3` (Man!) and `failed.mp3` (What can I say?). Run `true` and
 `false` to hear different sounds; `exit` returns to the original shell.
 See [Cscript documentation](docs/cscript.md) for syntax and limitations.
 `test-cscript` is a separate target and is not included in `test-all`.

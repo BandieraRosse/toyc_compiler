@@ -46,7 +46,7 @@ make test-cscript        # GCC/Toyc 两种构建，需 Python 3、Bash 和 PTY
 build/cscript examples/cscript/sound-shell.cs
 ```
 
-演示前将 `success.mp3`、`failed.mp3` 放到脚本目录。运行后输入 `true`、`false` 听不同
+演示已附带 `success.mp3`（Man!）、`failed.mp3`（What can I say?）。运行后输入 `true`、`false` 听不同
 提示音，`exit` 返回原 Shell。完整语法和行为边界见 [Cscript 文档](docs/cscript.md)。
 `test-cscript` 为单独目标，不包含在 `test-all` 中。
 
