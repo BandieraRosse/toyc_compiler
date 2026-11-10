@@ -18,15 +18,9 @@ int __sigaction(int signum, const struct sigaction *act,
     return syscall(SYS_rt_sigaction, signum, act, oldact, 8);
 }
 
-void rt_sig_restore(void)
-{
-    __asm__ volatile (
-        "mov $15, %%rax\n\tsyscall\n\t"
-        :
-        :
-        : "rax", "memory"
-    );
-}
+/* The kernel enters this trampoline with rsp pointing at its signal frame.
+ * A C prologue would move rsp and make rt_sigreturn read the wrong frame. */
+void rt_sig_restore(void);
 
 int tlibc_sigaction(int signum, void (*handler)(int))
 {
@@ -35,7 +29,7 @@ int tlibc_sigaction(int signum, void (*handler)(int))
 
 #define SA_RESTORER   0x04000000
     sig.sa_handler = handler;
-    sig.sa_restorer = rt_sig_restore;
+    sig.sa_restorer = &rt_sig_restore;
     sig.sa_flags = SA_RESTORER;
     unsigned long mask = 0;
     sig.sa_mask.sig[0] = mask;

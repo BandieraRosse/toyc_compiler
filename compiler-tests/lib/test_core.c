@@ -11,6 +11,11 @@
 extern void __printf(const char *fmt, ...);
 
 static int total, passed;
+static volatile int signals_seen;
+
+static void on_signal(int signo) {
+    if (signo == SIGUSR1) signals_seen++;
+}
 
 static void check(const char *name, int cond) {
     total++;
@@ -23,6 +28,15 @@ int main(void) {
 
     __printf("core 功能测试\n");
     __printf("-------------\n");
+
+    /* A handled signal must return through a frame-free rt_sigreturn entry.
+     * Send twice to check that the signal mask was restored as well. */
+    check("install signal handler", tlibc_sigaction(SIGUSR1, &on_signal) == 0);
+    check("send first signal", __kill(__getpid(), SIGUSR1) == 0);
+    check("returned from signal", signals_seen == 1);
+    check("send second signal", __kill(__getpid(), SIGUSR1) == 0);
+    check("signal mask restored", signals_seen == 2);
+    tlibc_sigaction(SIGUSR1, (void (*)(int))0);
 
     /* ── tlibc_malloc / tlibc_free ── */
     p = tlibc_malloc(64);

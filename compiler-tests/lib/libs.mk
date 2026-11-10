@@ -29,6 +29,7 @@ _TEST_string  := test_string
 # ── core — 系统调用封装，6 个源文件 ──────────────────────────────
 _SRCS_core    := core/io.c core/mem.c core/proc.c \
                  core/signal.c core/sync.c core/time.c
+_ASM_core     := core/sig_restore.S
 _DEPS_core    := string stdio ctype
 _TEST_core    := test_core
 

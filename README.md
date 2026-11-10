@@ -8,7 +8,7 @@ libc，运行时直接使用 Linux 系统调用；仓库同时包含 Tinylibc、
 GPT-2 实现。
 
 当前 `main` 主线恢复到游戏开发前的库与应用基线，并保留全部最新编译器源码。
-后续方向是由 Toyc 编译的简单脚本解释器，提供音乐播放、文件操作和输入输出。
+已实现由 Toyc 编译的 Cscript 脚本解释器初版，支持音乐播放和声音 Shell；文件操作与输入待扩展。
 维护入口见 [docs/README.md](docs/README.md)，来源与验证边界见[基线记录](docs/baseline.md)。
 
 ## 工具链
@@ -36,6 +36,23 @@ make clean              # 删除 build/ 和 tmp/
 
 也可使用 `make lib`、`make app` 或 `make app-<name>` 由 GCC 构建库、全部应用或单个
 应用；`make self-app-<name>` 是对应的自托管构建。
+
+Cscript 构建与演示：
+
+```sh
+make app-cscript         # build/cscript 和 build/mp3_player
+make self-app-cscript    # build/cscript_self
+make test-cscript        # GCC/Toyc 两种构建，需 Python 3、Bash 和 PTY
+build/cscript examples/cscript/sound-shell.cs
+```
+
+演示前将 `success.mp3`、`failed.mp3` 放到脚本目录。运行后输入 `true`、`false` 听不同
+提示音，`exit` 返回原 Shell。完整语法和行为边界见 [Cscript 文档](docs/cscript.md)。
+`test-cscript` 为单独目标，不包含在 `test-all` 中。
+
+2026-11-10 在 Debian WSL x86_64 验证：Cscript 的 GCC/Toyc 构建各通过 29 项测试；
+`make test-lib` 编译 30/30、功能套件 12/12。两种解释器调用真实 MP3 播放器，经
+WSL/PulseAudio 输出两段短提示音均返回成功；听感仍需人工确认。
 
 `bootstrap/` 保存版本控制内的种子二进制。它们用于阶段性的自举检查，不参与默认
 `make`，而且可能落后于源码：

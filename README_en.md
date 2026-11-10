@@ -8,8 +8,9 @@ does not link libc; its runtime calls the Linux kernel directly. The repository
 also contains Tinylibc, example programs, and a small GPT-2 implementation.
 
 The `main` branch restores the pre-game library and application baseline
-while retaining the latest complete compiler sources. The next development phase
-is a Toyc-built scripting interpreter for music, files, and console I/O.
+while retaining the latest complete compiler sources. The initial Toyc-built
+Cscript interpreter supports MP3 playback and a sound-enabled Bash session.
+File APIs and console input remain future work.
 See the [maintenance index](docs/README.md) and [baseline record](docs/baseline.md).
 
 ## Toolchain
@@ -38,6 +39,25 @@ make clean              # remove build/ and tmp/
 
 Use `make lib`, `make app`, or `make app-<name>` for GCC builds of the library,
 all apps, or one app. `make self-app-<name>` is the self-hosted equivalent.
+
+Cscript build and demo:
+
+```sh
+make app-cscript         # build/cscript and build/mp3_player
+make self-app-cscript    # build/cscript_self
+make test-cscript        # GCC/Toyc builds; requires Python 3, Bash and a PTY
+build/cscript examples/cscript/sound-shell.cs
+```
+
+Place `success.mp3` and `failed.mp3` beside the script first. Run `true` and
+`false` to hear different sounds; `exit` returns to the original shell.
+See [Cscript documentation](docs/cscript.md) for syntax and limitations.
+`test-cscript` is a separate target and is not included in `test-all`.
+
+Verified on Debian WSL x86_64 on 2026-11-10: all 29 Cscript tests passed for
+each GCC/Toyc build; `make test-lib` passed 30/30 compile units and 12/12
+functional suites. Both interpreters successfully invoked the real MP3 player
+for two short sounds through WSL/PulseAudio; listening quality needs human verification.
 
 `bootstrap/` contains versioned seed binaries. They are for periodic bootstrap
 checks, are not used by the default `make`, and may lag behind the source:

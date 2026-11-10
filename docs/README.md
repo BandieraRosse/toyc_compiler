@@ -1,9 +1,10 @@
 # Toyc 维护入口
 
-本仓库以 Linux x86_64 Toyc 工具链、Tinylibc 和应用为基础，后续开发方向为由 Toyc 编译的简单脚本解释器。
+本仓库以 Linux x86_64 Toyc 工具链、Tinylibc 和应用为基础，包含由 Toyc 编译的 Cscript 脚本解释器初版。
 
 - [基线与恢复记录](baseline.md)：源码来源、保留边界与验证结果。
 - [脚本解释器计划](script-plan.md)：下一阶段的范围与完成条件。
+- [Cscript 初版](cscript.md)：语法、构建、音乐播放与声音 Shell 演示。
 - [用户入口](../README.md)：构建和测试。
 - [C 语言支持](../toyc-c-features.md)：编译器能力与限制。
 - [自举种子](../bootstrap/README.md)：种子与验证方式。

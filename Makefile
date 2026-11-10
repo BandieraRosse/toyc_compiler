@@ -13,6 +13,7 @@
 #     make self-lib               自托管 libtlibc.a（toyc 编译）
 #     make self-app               用 toyc 编译所有 app
 #     make self-app-<name>        用 toyc 编译单个 app
+#     make app-cscript            构建 Cscript 和 MP3 播放器
 #
 #   测试
 #     make test                   常规测试（toyc 编译 + toyld 链接）
@@ -29,7 +30,8 @@
 #     make test-llm-gpt2           GPT-2 数值和前向传播测试
 #     make test-llm-qwen2          Qwen2 配置和基础算子测试
 #     make test-self-app          自托管 App 冒烟测试
-#     make test-all               全部测试套件
+#     make test-cscript           Cscript 语言、音频调用和 Bash PTY 测试
+#     make test-all               核心聚合（不含 test-cscript、test-toyld、test-llm）
 #
 # 策略：gcc 编译 toyc 工具链，保证功能正确。
 #       self-* 目标用 toyc 编译 app/ 来验证代码生成。
@@ -728,7 +730,8 @@ LIBC_OBJS     := $(LIBC_C_OBJS) $(LIBC_ASM_OBJS)
 
 # ─── App 源文件列表 ─────────────────────────────────────────────
 
-APP_SRCS    := $(shell find $(APP_DIR) -name '*.c' | LANG=C sort)
+CSCRIPT_SRCS := $(wildcard app/cscript/*.c)
+APP_SRCS    := $(filter-out $(CSCRIPT_SRCS),$(shell find $(APP_DIR) -name '*.c' | LANG=C sort))
 APP_NAMES   := $(sort $(basename $(notdir $(APP_SRCS))))
 APP_OBJS    := $(foreach src,$(APP_SRCS),$(BUILD)/$(notdir $(basename $(src))).o)
 APP_TARGETS := $(foreach name,$(APP_NAMES),$(BUILD)/$(name))
@@ -772,6 +775,14 @@ $$(BUILD)/$(notdir $(basename $(1))): $$(BUILD)/$(notdir $(basename $(1))).o $$(
 	$$(GCC) $$(LIBC_CFLAGS) $$< -Wl,--whole-archive $$(LIBC_A) -Wl,--no-whole-archive -Wl,-e,__tlibc_start -o $$@
 endef
 $(foreach src,$(APP_SRCS),$(eval $(call APP_rule,$(src))))
+
+$(BUILD)/cscript.o: $(CSCRIPT_SRCS) app/cscript/cscript.h
+$(BUILD)/cscript.o: LIBC_CFLAGS += -I app/cscript
+app-cscript: $(BUILD)/mp3_player
+
+.PHONY: test-cscript
+test-cscript: app-cscript self-app-cscript
+	python3 tests/cscript_test.py $(BUILD)/cscript $(BUILD)/cscript_self
 
 # ─── 目标 ───────────────────────────────────────────────────────
 
@@ -869,6 +880,10 @@ $$(BUILD)/$(notdir $(basename $(1)))_self: $$(BUILD)/$(notdir $(basename $(1)))_
 	$$(SELF_LD) -e __tlibc_start $$(SELF_CRT_OBJS) $$< --whole-archive $$(SELF_LIB_A) --no-whole-archive -o $$@
 endef
 $(foreach src,$(APP_SRCS),$(eval $(call SELF_APP_rule,$(src))))
+
+$(BUILD)/cscript_self.o: $(CSCRIPT_SRCS) app/cscript/cscript.h
+$(BUILD)/cscript_self.o: SELF_CFLAGS += -I app/cscript
+self-app-cscript: $(BUILD)/mp3_player
 
 # ─── 目标 ───────────────────────────────────────────────────────
 
