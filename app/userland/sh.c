@@ -60,7 +60,8 @@ static int command(char *line, int *leave, int previous)
 }
 int main(int argc, char **argv)
 {
-    int fd = 0, status = 0, leave = 0, used = 0, overflow = 0;
+    int fd = 0, status = 0, leave = 0, used = 0, overflow = 0, stop_on_error = 0;
+    const char *script = 0;
     char *line = tlibc_malloc(4096);
     char c;
     long n;
@@ -71,8 +72,10 @@ int main(int argc, char **argv)
         for (int i = 0; i <= len; ++i) line[i] = argv[2][i];
         status = command(line, &leave, 0); tlibc_free(line); return status;
     }
-    if (argc > 2) { __eprintf("usage: sh [-c COMMAND | SCRIPT]\n"); tlibc_free(line); return 2; }
-    if (argc == 2) fd = __openat(AT_FDCWD, argv[1], O_RDONLY, 0);
+    if (argc == 3 && !strcmp(argv[1], "-e")) { stop_on_error = 1; script = argv[2]; }
+    else if (argc == 2 && argv[1][0] != '-') script = argv[1];
+    else if (argc != 1) { __eprintf("usage: sh [-c COMMAND | [-e] SCRIPT]\n"); tlibc_free(line); return 2; }
+    if (script) fd = __openat(AT_FDCWD, script, O_RDONLY, 0);
     if (fd < 0) { __eprintf("sh: cannot open script\n"); tlibc_free(line); return 1; }
     if (argc == 1) __printf("Toyc sh\n$ ");
     while ((n = __read(fd, &c, 1)) > 0) {
@@ -82,7 +85,7 @@ int main(int argc, char **argv)
         if (overflow) { __eprintf("sh: invalid or overlong line\n"); status = 2; }
         else status = command(line, &leave, status);
         used = 0; overflow = 0;
-        if (leave) break;
+        if (leave || (stop_on_error && status)) break;
         if (argc == 1) __printf("$ ");
     }
     if (!leave && (used || overflow)) {

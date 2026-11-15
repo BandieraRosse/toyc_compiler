@@ -1,10 +1,11 @@
 """Native Windows host regression; does not claim Windows target support."""
 from pathlib import Path
+import os
 import struct
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "build-windows"
+BIN = Path(os.environ.get("TOYC_TEST_BIN", ROOT / "build-windows")).resolve()
 OUT = BIN / "host-tests"
 
 

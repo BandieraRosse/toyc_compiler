@@ -2,7 +2,7 @@
 
 [English](README_en.md)
 
-正在扩展 Linux x64／Windows x64 双平台。Windows 五个宿主工具及 Toyc 自行编译、链接的 PE 控制台程序原型已接通；最小用户库、Shell 和工具见 [双平台构建与限制](docs/windows.md)。Windows 产物内部采用 Toyc LP64／SysV ABI，不承诺 MSVC 对象兼容；完整 Tinylibc 和 Cscript 的 Windows 移植仍待推进。
+正在扩展 Linux x64／Windows x64 双平台。Windows 五工具已支持原生三轮自举，默认用户包携带收敛的 Toyc 自编译工具及 PE 示例；最小用户库、Shell、构建与验证见 [双平台说明](docs/windows.md)。Windows 产物内部采用 Toyc LP64／SysV ABI，不承诺 MSVC 对象兼容；完整 Tinylibc 和 Cscript 的 Windows 移植仍待推进。
 
 Toyc 是一个面向 Linux x86_64 的小型、自托管 C 工具链，源自
 [Tinylibc](https://github.com/WHU-SC7/Tinylibc) 和 ToyCCompiler。工具链自身不链接

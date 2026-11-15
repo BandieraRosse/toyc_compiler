@@ -28,6 +28,11 @@ def main():
     assert result.returncode == 17 and b"first\n" in result.stdout and b"unreachable" not in result.stdout, result
     script.write_bytes(b"x" * 5000 + b"\nexit\n")
     assert run("sh", script).returncode == 2
+    script.write_bytes(b"not_a_program\necho should_continue\n")
+    result = run("sh", "-e", script)
+    assert result.returncode == 127 and b"should_continue" not in result.stdout
+    result = run("sh", script)
+    assert result.returncode == 0 and b"should_continue" in result.stdout
     sample = work / "sample.dat"
     sample.write_bytes(bytes(range(256)) * 100)
     copied = work / "copied.dat"
