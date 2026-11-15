@@ -19,7 +19,7 @@
  *   add_include_path    注册 include 搜索路径
  */
 
-#include "toyc.h"
+#include "preproc.h"
 
 #define MAX_MACROS 8192
 #define MAX_FUNC_MACROS 4096
@@ -74,6 +74,11 @@ void add_include_path(const char *path) {
     else { __write(2, "toyc: too many include paths\n", 28); __exit(1); } }
 
 static void add_macro(const char *name, const char *val, int vlen) {
+    for (int i = 0; i < macro_count; i++) {
+        if (!strcmp(macros[i].name, name)) {
+            macros[i].value = val; macros[i].value_len = vlen; return;
+        }
+    }
     if (macro_count < MAX_MACROS) {
         macros[macro_count].name = name; macros[macro_count].value = val;
         macros[macro_count].value_len = vlen; macro_count++; }
@@ -90,6 +95,26 @@ static int macro_defined(const char *name) {
         int j; for (j = 0; name[j]; j++) if (macros[i].name[j] != name[j]) goto nx2;
         if (macros[i].name[j] == '\0') return 1;
         nx2:; } return 0; }
+
+/* Command-line macros share the source preprocessor's object macro table. */
+int pp_command_macro(const char *definition, int undefine) {
+    int n = 0;
+    if (!definition || !((definition[0] >= 'a' && definition[0] <= 'z') ||
+        (definition[0] >= 'A' && definition[0] <= 'Z') || definition[0] == '_')) return 0;
+    while ((definition[n] >= 'a' && definition[n] <= 'z') ||
+           (definition[n] >= 'A' && definition[n] <= 'Z') ||
+           (definition[n] >= '0' && definition[n] <= '9') || definition[n] == '_') n++;
+    if (n > 255 || (definition[n] && (undefine || definition[n] != '='))) return 0;
+    char *name = tlibc_malloc(n + 1);
+    if (!name) return 0;
+    for (int i = 0; i < n; i++) name[i] = definition[i];
+    name[n] = 0;
+    undef_macro(name);
+    if (undefine) { tlibc_free(name); return 1; }
+    const char *value = definition[n] == '=' ? definition + n + 1 : "1";
+    add_macro(name, value, strlen(value));
+    return 1;
+}
 
 typedef struct { char *data; int len; int cap; } OutBuf;
 

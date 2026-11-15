@@ -305,6 +305,14 @@ static int subscript_chain_info(AstNode *node, int *dims, int *dim_count,
             return level;
         }
         if (i < 0) {
+            if (base->dim_count > 0 && base->dim_count <= MAX_ARRAY_DIMS) {
+                *dim_count = base->dim_count;
+                for (int d = 0; d < base->dim_count; d++) dims[d] = base->dims[d];
+                *elem_size = base->elem_size;
+                if (elem_float) *elem_float = base->elem_is_float;
+                if (elem_unsigned) *elem_unsigned = base->elem_is_unsigned;
+                return level;
+            }
             for (i = 0; i < sym_count; i++) {
                 if (syms[i].name && strcmp(syms[i].name, base->name) == 0) {
                     if (global_dim_count[i] > 0 && global_dim_count[i] <= MAX_ARRAY_DIMS) {
@@ -740,6 +748,16 @@ void cgen_expr(AstNode *node) {
                  * 在 parse 阶段已注册正确大小但未创建 AST_VAR_DECL，
                  * 此处补上 global_elem_size 使 is_global_arr 检测生效）。 */
                 if (si < MAX_SYMS) {
+                    if (node->dim_count > 0) {
+                        global_is_array[si] = 1;
+                        global_dim_count[si] = node->dim_count;
+                        for (int d = 0; d < node->dim_count; d++)
+                            global_dims[si][d] = node->dims[d];
+                        global_elem_size[si] = node->elem_size;
+                        global_elem_float[si] = node->elem_is_float;
+                        global_elem_unsigned[si] = node->elem_is_unsigned;
+                        syms[si].size = node->type_size;
+                    }
                     int _psz = pvar_lookup_size(node->name);
                     int _pesz = pvar_lookup_elem_size(node->name);
                     if (_psz > 8 && _pesz > 0) {

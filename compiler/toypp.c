@@ -17,7 +17,7 @@
  *   main            入口：读文件 → preprocess → 写结果
  */
 
-#include "toyc.h"
+#include "preproc.h"
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -38,7 +38,15 @@ int main(int argc, char *argv[]) {
     int i;
     for (i = 1; i < argc; i++) {
         if (argv[i][0] == '-') {
-            if (argv[i][1] == 'I' && argv[i][2] == '\0' && i + 1 < argc)
+            if (argv[i][1] == 'D' || argv[i][1] == 'U') {
+                int undefine = argv[i][1] == 'U';
+                const char *definition = argv[i] + 2;
+                if (!*definition && i + 1 < argc) definition = argv[++i];
+                if (!pp_command_macro(definition, undefine)) {
+                    __eprintf("toypp: invalid or missing macro option\n"); return 1;
+                }
+            }
+            else if (argv[i][1] == 'I' && argv[i][2] == '\0' && i + 1 < argc)
                 add_include_path(argv[++i]);
             else if (argv[i][1] == 'I')
                 add_include_path(argv[i] + 2);

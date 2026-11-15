@@ -756,6 +756,15 @@ static AstNode *parse_primary(Parser *p) {
         n->type_size = pvar_find_size(n->name);
         if (n->type_size == 0) n->type_size = 4;  /* 默认 int */
         n->struct_type = pvar_find_struct_type(n->name);
+        /* External declarations do not emit storage AST nodes. Preserve their
+         * array shape here, before parser scopes disappear at code generation. */
+        n->dim_count = pvar_find_dims(n->name, n->dims);
+        if (n->dim_count > 0) {
+            n->is_array = 1;
+            n->elem_size = pvar_find_elem_size(n->name);
+            n->elem_is_float = n->is_float ? n->is_float : pvar_find_elem_float(n->name);
+            n->elem_is_unsigned = n->is_unsigned;
+        }
         return n;
     }
 

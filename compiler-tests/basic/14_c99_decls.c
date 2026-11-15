@@ -25,8 +25,8 @@ int main(void) {
     if (a != 1) return 21;
 
     /* 4. 逗号分隔多变量声明 */
-    int x0, x1 = 1, x2 = 2, x3 = 3;
-    if (x0 != 0) return 30;  /* 未初始化 = 不确定，跳过 */
+    int x0 = 17, x1 = 1, x2 = 2, x3 = 3;
+    if (x0 != 17) return 30;
     if (x2 != 2) return 32;
 
     /* 5. 指针多变量声明 */

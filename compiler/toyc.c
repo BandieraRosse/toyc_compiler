@@ -115,6 +115,14 @@ int main(int argc, char *argv[]) {
                 debug = 1;
             else if (argv[i][1] == 'P' && argv[i][2] == '\0')
                 pp_verbose = 1;
+            else if (argv[i][1] == 'D' || argv[i][1] == 'U') {
+                int undefine = argv[i][1] == 'U';
+                const char *definition = argv[i] + 2;
+                if (!*definition && i + 1 < argc) definition = argv[++i];
+                if (!pp_command_macro(definition, undefine)) {
+                    __eprintf("toyc: invalid or missing macro option\n"); return 1;
+                }
+            }
             else if (argv[i][1] == 'I' && argv[i][2] == '\0' && i + 1 < argc)
                 add_include_path(argv[++i]);
             else if (argv[i][1] == 'I')
@@ -125,7 +133,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (!input_path) {
-        __eprintf("usage: toyc input.c [-o output.o]\n");
+        __eprintf("usage: toyc input.c [-o output.o] [-I DIR] [-DNAME[=VALUE]] [-UNAME]\n");
         return 1;
     }
 
