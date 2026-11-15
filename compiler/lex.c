@@ -417,7 +417,7 @@ static Token read_number(Lexer *lx) {
     int maybe_float = 0;
 
     /* 使用 unsigned long 累加，避免 >= 2^63 的值在有符号 long 中溢出 */
-    unsigned long uval = 0;
+    uint64_t uval = 0;
 
     if (t.start[0] == '0' && (input_peek(lx) == 'x' || input_peek(lx) == 'X')) {
         base = 16;
@@ -502,7 +502,7 @@ static Token read_number(Lexer *lx) {
             break;
     }
 
-    t.ival = (long)uval;  /* 位模式在 64 位二补码下保存不变 */
+    t.ival = (int64_t)uval;  /* 位模式在 64 位二补码下保存不变 */
 
     t.len = lx->pos - t.start;
     return t;

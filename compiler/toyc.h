@@ -137,7 +137,7 @@ typedef struct {
     TokenKind kind;
     const char *start;   /* 指向源文件中的起始位置 */
     int len;             /* 词素的字节长度 */
-    long ival;      /* TOK_NUMBER 的整数值（64 位）; 对 float 常量存词素长度 */
+    int64_t ival;      /* TOK_NUMBER 的整数值（64 位）; 对 float 常量存词素长度 */
     double dval;          /* 浮点字面量的值（未使用，占位保留） */
     int is_float;         /* 0=非浮点, 4=float(32-bit), 8=double(64-bit) */
     int is_unsigned;      /* 1 表示 u/ul/ull 后缀的整数常量 */
@@ -185,7 +185,7 @@ typedef enum {
 
 typedef struct {
     int type;            /* INIT_TYPE_INT 或 INIT_TYPE_STR */
-    long ival;           /* INIT_TYPE_INT 的整数值 */
+    int64_t ival;           /* INIT_TYPE_INT 的整数值 */
     int is_fbits;        /* ival 已存 float/double 位模式（浮点字面量），非整数值 */
     const char *str;     /* INIT_TYPE_STR 的字符串内容（arena 分配，已解码） */
 } InitItem;
@@ -212,7 +212,7 @@ typedef struct AstNode {
     /* AST_RETURN / AST_EXPR_STMT */
     struct AstNode *expr;
     /* AST_CONSTANT */
-    long ival;
+    int64_t ival;
     int is_float;     /* 0=非浮点, 4=float(32-bit), 8=double(64-bit) */
     double dval;      /* 浮点常量值（is_float!=0 时有效） */
     /* AST_BINOP */

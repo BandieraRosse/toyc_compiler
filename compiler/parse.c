@@ -597,7 +597,7 @@ static AstNode *parse_expr_comma(Parser *p);
 static AstNode *parse_statement(Parser *p);
 static AstNode *parse_compound_statement(Parser *p);
 int parse_type_specifier(Parser *p);
-static long long eval_const_expr(AstNode *n);
+static int64_t eval_const_expr(AstNode *n);
 static int expr_is_const(AstNode *n);
 
 /* ─── 一元表达式的解析 ─── */
@@ -698,7 +698,7 @@ static AstNode *parse_primary(Parser *p) {
         /* unsigned 判定：优先用 Token 记录的 U/UL 后缀，无后缀时用启发式 */
         if (t.is_unsigned)
             n->is_unsigned = 1;
-        else if ((unsigned long)t.ival > 2147483647UL)
+        else if ((uint64_t)t.ival > 2147483647UL)
             n->is_unsigned = 1;
         else
             n->is_unsigned = 0;
@@ -1294,6 +1294,12 @@ static AstNode *parse_unary(Parser *p) {
         AstNode *n = new_ast(p, AST_UNARY);
         n->op = t.kind;
         n->expr = parse_unary(p);
+        /* Address expressions are pointers, including addresses of narrow
+         * locals. Integer casts must not sign-extend/truncate their low word. */
+        if (t.kind == TOK_AMPERSAND) {
+            n->type_size = 8;
+            n->elem_size = n->expr ? n->expr->type_size : 0;
+        }
         /* +/-, ++/--, * 保留操作数的浮点类型 */
         if ((t.kind == TOK_PLUS || t.kind == TOK_MINUS ||
              t.kind == TOK_PLUS_PLUS || t.kind == TOK_MINUS_MINUS) &&
@@ -1469,9 +1475,9 @@ static AstNode *parse_unary(Parser *p) {
                         /* 对 signed char/short 常量值做截断符号扩展 */
                         if (inner->kind == AST_CONSTANT) {
                             if (csz == 1 && !last_type_is_unsigned)
-                                inner->ival = (long)(signed char)(int)inner->ival;
+                                inner->ival = (int64_t)(signed char)(int)inner->ival;
                             else if (csz == 2 && !last_type_is_unsigned)
-                                inner->ival = (long)(signed short)(int)inner->ival;
+                                inner->ival = (int64_t)(signed short)(int)inner->ival;
                         }
                         /* 创建包装节点保存转型类型信息。
                          * 对浮点转型，走 default: 路径做 int↔float 转换。
@@ -1860,7 +1866,7 @@ static int parse_struct_body(Parser *p, Member *members, int *out_count, int is_
                      * 参考局部变量声明（parse_expr + eval_const_expr 模式）求值。 */
                     AstNode *dim_expr = parse_expr(p);
                     if (dim_expr) {
-                        long long dim_val = eval_const_expr(dim_expr);
+                        int64_t dim_val = eval_const_expr(dim_expr);
                         if (expr_is_const(dim_expr) && dim_val > 0) {
                             cur_dim = (int)dim_val;
                             member_sz *= cur_dim;
@@ -2139,7 +2145,7 @@ static int parse_struct_body(Parser *p, Member *members, int *out_count, int is_
                              * 尾部溢出覆盖调用者帧）。 */
                             AstNode *cdim_expr = parse_expr(p);
                             if (cdim_expr) {
-                                long long cdim_val = eval_const_expr(cdim_expr);
+                                int64_t cdim_val = eval_const_expr(cdim_expr);
                                 if (expr_is_const(cdim_expr) && cdim_val > 0) {
                                     cur_cdim = (int)cdim_val;
                                     csz *= cur_cdim;
@@ -2307,7 +2313,7 @@ static int parse_struct_type(Parser *p, StructType *out, int is_union) {
 /* ─── 类型说明符 ─── */
 
 /* evaluate compile-time constant expression */
-static long long eval_const_expr(AstNode *n) {
+static int64_t eval_const_expr(AstNode *n) {
     if (!n) return 0;
     switch (n->kind) {
     case AST_CONSTANT: return n->ival;
@@ -2392,7 +2398,7 @@ static int parse_one_init(Parser *p, InitItem *items, int idx, int max) {
     }
     if (idx >= max) { (void)parse_expr(p); return 1; }
     AstNode *expr = parse_expr(p);
-    long val;
+    int64_t val;
     if (expr && expr->kind == AST_CONSTANT && expr->is_float) {
         /* 浮点常量：使用 parse_float_literal 提取 IEEE 754 位模式，
          * 避免 eval_const_expr 将浮点当做整数处理。
@@ -2401,7 +2407,7 @@ static int parse_one_init(Parser *p, InitItem *items, int idx, int max) {
         int fbits = 0;
         parse_float_literal(expr->name, (int)expr->ival, &lo, &hi);
         if (expr->is_float == 4) {
-            val = (long)double_bits_to_float(hi, lo);
+            val = (int64_t)double_bits_to_float(hi, lo);
             fbits = 4;
         } else {
             unsigned char _b[8];
@@ -2413,7 +2419,7 @@ static int parse_one_init(Parser *p, InitItem *items, int idx, int max) {
             _b[5] = (unsigned char)((hi >>  8) & 0xFF);
             _b[6] = (unsigned char)((hi >> 16) & 0xFF);
             _b[7] = (unsigned char)((hi >> 24) & 0xFF);
-            val = *(long *)_b;
+            val = *(int64_t *)_b;
             fbits = 8;
         }
         items[idx].is_fbits = fbits;
@@ -2425,7 +2431,7 @@ static int parse_one_init(Parser *p, InitItem *items, int idx, int max) {
         parse_float_literal(expr->expr->name, (int)expr->expr->ival, &lo, &hi);
         if (expr->expr->is_float == 4) {
             unsigned int f = double_bits_to_float(hi, lo) ^ 0x80000000U;
-            val = (long)f;
+            val = (int64_t)f;
             fbits = 4;
         } else {
             unsigned char _b[8];
@@ -2437,7 +2443,7 @@ static int parse_one_init(Parser *p, InitItem *items, int idx, int max) {
             _b[5] = (unsigned char)(((hi ^ 0x80000000U) >>  8) & 0xFF);
             _b[6] = (unsigned char)(((hi ^ 0x80000000U) >> 16) & 0xFF);
             _b[7] = (unsigned char)(((hi ^ 0x80000000U) >> 24) & 0xFF);
-            val = *(long *)_b;
+            val = *(int64_t *)_b;
             fbits = 8;
         }
         items[idx].is_fbits = fbits;
@@ -3070,7 +3076,7 @@ AstNode *parse_compound_statement(Parser *p) {
                         /* 维度表达式：int arr[4], int arr[4*1024], int arr[n] */
                         AstNode *dim_expr = parse_expr(p);
                         if (dim_expr) {
-                            long long dim_val = eval_const_expr(dim_expr);
+                            int64_t dim_val = eval_const_expr(dim_expr);
                             int is_const = expr_is_const(dim_expr);
                             if (is_const && dim_val > 0) {
                                 if (dim_count == 0) first_dim = (int)dim_val;
@@ -5217,7 +5223,7 @@ AstNode *parse_compound_statement(Parser *p) {
                             /* 维度表达式：int arr[4] 或 int arr[n] */
                             AstNode *cdim = parse_expr(p);
                             if (cdim) {
-                                long long cdim_val = eval_const_expr(cdim);
+                                int64_t cdim_val = eval_const_expr(cdim);
                                 int c_is_const = expr_is_const(cdim);
                                 if (c_is_const && cdim_val > 0) {
                                     if (c_dim_count == 0) c_first_dim = (int)cdim_val;
@@ -5544,6 +5550,7 @@ static AstNode *parse_parameter_list(Parser *p, int *is_variadic) {
     }
 
     while (peek(p).kind != TOK_RPAREN && peek(p).kind != TOK_EOF) {
+        const char *parameter_start = peek(p).start;
         if (peek(p).kind == TOK_ELLIPSIS) {
             consume(p);
             if (is_variadic) *is_variadic = 1;
@@ -5636,6 +5643,10 @@ static AstNode *parse_parameter_list(Parser *p, int *is_variadic) {
             tail = &pd->next;
         }
         if (peek(p).kind == TOK_COMMA) consume(p);
+        if (peek(p).start == parameter_start) {
+            error_at(p, "invalid function parameter");
+            break;
+        }
     }
     expect(p, TOK_RPAREN);
     return head;
@@ -6032,7 +6043,7 @@ AstNode *parse_program(Parser *p) {
                             /* 维度表达式：char buf[4], buf[4*1024], buf[(4)] */
                             AstNode *dim_expr = parse_expr(p);
                             if (dim_expr) {
-                                long long dim_val = eval_const_expr(dim_expr);
+                                int64_t dim_val = eval_const_expr(dim_expr);
                                 if (dim_val > 0) {
                                     if (gv_first_dim == 0) gv_first_dim = (int)dim_val;
                                     gv_arr_len *= (int)dim_val;

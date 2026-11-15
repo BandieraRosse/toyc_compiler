@@ -125,7 +125,11 @@ static void write_dec(char *buf, int len, int val) {
 static const char *file_base(const char *path) {
     const char *p = path;
     while (*path) {
-        if (*path == '/') p = path + 1;
+        if (*path == '/'
+#ifdef _WIN32
+            || *path == '\\'
+#endif
+        ) p = path + 1;
         path++;
     }
     return p;
@@ -138,14 +142,14 @@ static const char *file_base(const char *path) {
 static char *read_file(const char *path, int *out_sz) {
     int fd = __openat(AT_FDCWD, path, O_RDONLY, 0);
     if (fd < 0) error("cannot open", path);
-    long sz = __lseek(fd, 0, SEEK_END);
+    int64_t sz = __lseek(fd, 0, SEEK_END);
     if (sz < 0) { __close(fd); error("cannot seek", path); }
     __lseek(fd, 0, SEEK_SET);
     char *buf = (char *)tlibc_malloc(sz + 4);
     if (!buf) { __close(fd); error("out of memory", path); }
-    long total = 0;
+    int64_t total = 0;
     while (total < sz) {
-        long got = __read(fd, buf + total, sz - total);
+        int64_t got = __read(fd, buf + total, sz - total);
         if (got <= 0) break;
         total += got;
     }

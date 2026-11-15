@@ -138,7 +138,11 @@ static void dirname_of(const char *full, int full_len, char *buf, int bufsz) {
     int last_slash = -1;
     int i;
     for (i = 0; i < full_len && full[i]; i++) {
-        if (full[i] == '/') last_slash = i;
+        if (full[i] == '/'
+#ifdef _WIN32
+            || full[i] == '\\'
+#endif
+        ) last_slash = i;
     }
     if (last_slash < 0) {
         buf[0] = '.';
@@ -507,7 +511,7 @@ static void pp_buf_impl(const char *s, int len, OutBuf *out, int depth, int *had
                 s[start+6] == '_' && s[start+7] == '_') {
                 char lbuf[16];
                 int llen = 0;
-                long lv = pp_line;
+                int64_t lv = pp_line;
                 if (lv == 0) { lbuf[llen++] = '0'; }
                 else {
                     char tmp[16]; int ti = 0;
@@ -1058,7 +1062,7 @@ static int if_prec(int tok) {
 }
 
 /* 二元运算应用 */
-static long if_apply(long a, int op, long b) {
+static int64_t if_apply(int64_t a, int op, int64_t b) {
     switch (op) {
         case IF_PLUS:    return a + b;
         case IF_MINUS:   return a - b;
@@ -1082,10 +1086,10 @@ static long if_apply(long a, int op, long b) {
     }
 }
 
-static long if_parse_expr(const char *s, int len, int *pos, int depth, int min_prec);
+static int64_t if_parse_expr(const char *s, int len, int *pos, int depth, int min_prec);
 
 /* 读下一个词素。处理 defined() 和宏展开。返回类型，*ival 对 IF_NUM 有效。 */
-static int if_next_tok(const char *s, int len, int *pos, long *ival) {
+static int if_next_tok(const char *s, int len, int *pos, int64_t *ival) {
     while (*pos < len && pp_ws(s[*pos])) (*pos)++;
     if (*pos >= len) return IF_EOF;
     char c = s[*pos];
@@ -1229,17 +1233,17 @@ static int if_next_tok(const char *s, int len, int *pos, long *ival) {
 }
 
 /* 主表达式：数字、(expr)、一元运算 */
-static long if_parse_primary(const char *s, int len, int *pos, int depth) {
+static int64_t if_parse_primary(const char *s, int len, int *pos, int depth) {
     if (depth > 64) return 0;
-    long ival = 0;
+    int64_t ival = 0;
     int save = *pos;
     int tok = if_next_tok(s, len, pos, &ival);
     switch (tok) {
         case IF_NUM: return ival;
         case IF_LPAREN: {
-            long val = if_parse_expr(s, len, pos, depth, 1);
+            int64_t val = if_parse_expr(s, len, pos, depth, 1);
             int save2 = *pos;
-            long tmp;
+            int64_t tmp;
             if (if_next_tok(s, len, pos, &tmp) != IF_RPAREN) *pos = save2;
             return val;
         }
@@ -1252,16 +1256,16 @@ static long if_parse_primary(const char *s, int len, int *pos, int depth) {
 }
 
 /* 表达式求值（precedence climbing 算法） */
-static long if_parse_expr(const char *s, int len, int *pos, int depth, int min_prec) {
+static int64_t if_parse_expr(const char *s, int len, int *pos, int depth, int min_prec) {
     if (depth > 64) return 0;
-    long left = if_parse_primary(s, len, pos, depth);
+    int64_t left = if_parse_primary(s, len, pos, depth);
     while (1) {
         int save = *pos;
-        long ival;
+        int64_t ival;
         int tok = if_next_tok(s, len, pos, &ival);
         int prec = if_prec(tok);
         if (prec < min_prec) { *pos = save; return left; }
-        long right = if_parse_expr(s, len, pos, depth, prec + 1);
+        int64_t right = if_parse_expr(s, len, pos, depth, prec + 1);
         left = if_apply(left, tok, right);
     }
 }
@@ -1270,7 +1274,7 @@ static long if_parse_expr(const char *s, int len, int *pos, int depth, int min_p
 static int if_eval(const char *s, int len) {
     if (!s || len <= 0) return 0;
     int pos = 0;
-    long val = if_parse_expr(s, len, &pos, 0, 1);
+    int64_t val = if_parse_expr(s, len, &pos, 0, 1);
     return (val != 0) ? 1 : 0;
 }
 

@@ -25,9 +25,15 @@
  *  基础类型 (from tlibc_types.h)
  * ═══════════════════════════════════════════════════════════════ */
 
+#ifdef _WIN32
+typedef unsigned long long      size_t;
+typedef long long               ptrdiff_t;
+typedef long long               off_t;
+#else
 typedef unsigned long           size_t;
 typedef long                    ptrdiff_t;
 typedef long                    off_t;
+#endif
 typedef unsigned int            mode_t;
 
 typedef signed char             int8_t;
@@ -36,8 +42,13 @@ typedef signed short int        int16_t;
 typedef unsigned short int      uint16_t;
 typedef signed int              int32_t;
 typedef unsigned int            uint32_t;
+#ifdef _WIN32
+typedef signed long long        int64_t;
+typedef unsigned long long      uint64_t;
+#else
 typedef signed long int         int64_t;
 typedef unsigned long int       uint64_t;
+#endif
 
 #ifndef NULL
 #define NULL ((void *)0)
@@ -53,6 +64,7 @@ typedef unsigned long int       uint64_t;
 #define O_WRONLY    1
 #define O_RDWR      2
 #define O_CREAT     0100
+#define O_EXCL      0200
 #define O_TRUNC     01000
 #define O_APPEND    02000
 
@@ -93,6 +105,7 @@ typedef unsigned long int       uint64_t;
  *  通过 __SYSCALL_NARGS 计数宏自动派发到 __syscall0-6。
  * ═══════════════════════════════════════════════════════════════ */
 
+#ifndef _WIN32
 static inline long __syscall0(long n)
 {
     unsigned long ret;
@@ -192,6 +205,8 @@ static inline long __syscall6(long n, long a1, long a2, long a3, long a4, long a
 /* ═══════════════════════════════════════════════════════════════
  *  toyc 运行时函数声明 (实现在 toyc_rt.c)
  * ═══════════════════════════════════════════════════════════════ */
+
+#endif /* Linux syscall helpers */
 
 /* Syscall 包装 */
 extern long   __write(int fd, const void *buf, size_t len);

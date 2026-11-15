@@ -149,7 +149,7 @@ int elf_write_object(const char *path) {
         for (i = 0; i < elf_sym_count; i++)
             if (elf_syms[i].is_global) elf_syms[i].sym_idx = elf_idx++;
         for (int ri = 0; ri < elf_rel_count; ri++) {
-            unsigned long r_sym = ELF64_R_SYM(elf_rels[ri].r_info);
+            uint64_t r_sym = ELF64_R_SYM(elf_rels[ri].r_info);
             if (r_sym > 0) {
                 int cgen_idx = (int)(r_sym - 1);
                 if (cgen_idx >= 0 && cgen_idx < elf_sym_count) {
@@ -167,12 +167,12 @@ int elf_write_object(const char *path) {
         b[p++] = (ro)&0xFF; b[p++] = (ro>>8)&0xFF;
         b[p++] = (ro>>16)&0xFF; b[p++] = (ro>>24)&0xFF;
         for (int z=0;z<4;z++) b[p++] = 0;
-        long ri = elf_rels[ei].r_info;
+        int64_t ri = elf_rels[ei].r_info;
         b[p++] = (ri)&0xFF; b[p++] = (ri>>8)&0xFF;
         b[p++] = (ri>>16)&0xFF; b[p++] = (ri>>24)&0xFF;
         b[p++] = (ri>>32)&0xFF; b[p++] = (ri>>40)&0xFF;
         b[p++] = (ri>>48)&0xFF; b[p++] = (ri>>56)&0xFF;
-        long ra = elf_rels[ei].r_addend;
+        int64_t ra = elf_rels[ei].r_addend;
         b[p++] = (ra)&0xFF; b[p++] = (ra>>8)&0xFF;
         b[p++] = (ra>>16)&0xFF; b[p++] = (ra>>24)&0xFF;
         b[p++] = (ra>>32)&0xFF; b[p++] = (ra>>40)&0xFF;
@@ -181,7 +181,7 @@ int elf_write_object(const char *path) {
 
     /* ── .data remap symbols ── */
     for (int dri = 0; dri < elf_data_rel_count; dri++) {
-        unsigned long r_sym = ELF64_R_SYM(elf_data_rels[dri].r_info);
+        uint64_t r_sym = ELF64_R_SYM(elf_data_rels[dri].r_info);
         if (r_sym > 0) {
             int cgen_idx = (int)(r_sym - 1);
             if (cgen_idx >= 0 && cgen_idx < elf_sym_count) {
@@ -202,12 +202,12 @@ int elf_write_object(const char *path) {
         b[p++] = (ro)&0xFF; b[p++] = (ro>>8)&0xFF;
         b[p++] = (ro>>16)&0xFF; b[p++] = (ro>>24)&0xFF;
         for (int z=0;z<4;z++) b[p++] = 0;
-        long ri = elf_data_rels[ei].r_info;
+        int64_t ri = elf_data_rels[ei].r_info;
         b[p++] = (ri)&0xFF; b[p++] = (ri>>8)&0xFF;
         b[p++] = (ri>>16)&0xFF; b[p++] = (ri>>24)&0xFF;
         b[p++] = (ri>>32)&0xFF; b[p++] = (ri>>40)&0xFF;
         b[p++] = (ri>>48)&0xFF; b[p++] = (ri>>56)&0xFF;
-        long ra = elf_data_rels[ei].r_addend;
+        int64_t ra = elf_data_rels[ei].r_addend;
         b[p++] = (ra)&0xFF; b[p++] = (ra>>8)&0xFF;
         b[p++] = (ra>>16)&0xFF; b[p++] = (ra>>24)&0xFF;
         b[p++] = (ra>>32)&0xFF; b[p++] = (ra>>40)&0xFF;

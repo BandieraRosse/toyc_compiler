@@ -828,13 +828,15 @@ static void cgen_stmt(AstNode *stmt) {
         break;
     case AST_DO_WHILE: {
         int start_label = new_label();
+        int condition_label = new_label();
         int end_label = new_label();
         int saved_break = break_target_label;
         int saved_continue = continue_target_label;
         break_target_label = end_label;
-        continue_target_label = start_label;
+        continue_target_label = condition_label;
         set_label(start_label);
         cgen_stmt(stmt->loop_body);
+        set_label(condition_label);
         /* 条件为真（非零）时继续循环 */
         if (stmt->loop_cond) {
             cgen_expr(stmt->loop_cond);
@@ -1489,7 +1491,7 @@ static void cgen_emit_data_init(AstNode *node) {
                 }
             }
 
-            long v = it->ival;
+            int64_t v = it->ival;
             /* float/double 数组元素的整数初始化器（如 float a[] = {1, -1}）：
              * ival 存的是整数值，需转 float 位模式；浮点字面量已在 parse 阶段
              * 存好位模式（is_fbits>0），直接发射。整数值直写 int 位模式会
@@ -1503,15 +1505,15 @@ static void cgen_emit_data_init(AstNode *node) {
                         unsigned int fb;
                         unsigned char *bp = (unsigned char *)&fv;
                         fb = bp[0] | (bp[1] << 8) | (bp[2] << 16) | (bp[3] << 24);
-                        v = (long)fb;
+                        v = (int64_t)fb;
                     } else {
                         double dv = (double)v;
                         unsigned char *bp = (unsigned char *)&dv;
-                        unsigned long db = 0;
+                        uint64_t db = 0;
                         int bi;
                         for (bi = 7; bi >= 0; bi--)
                             db = (db << 8) | bp[bi];
-                        v = (long)db;
+                        v = (int64_t)db;
                     }
                 }
             }
