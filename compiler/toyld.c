@@ -40,6 +40,8 @@
 
 /* 入口符号，可由 -e 覆盖 */
 static const char *entry_sym_name = "__tlibc_start";
+static int output_pe;
+static void pe_record_relocation(uint64_t address);
 
 /* ═══════════════════════════════════════════════════════════════════
  *  归档（.a）格式常量
@@ -64,7 +66,7 @@ static const char *entry_sym_name = "__tlibc_start";
 typedef struct {
     const char      *name;
     unsigned char   *data;          /* 完整文件内容 */
-    long             size;
+    int64_t             size;
 
     /* 已知节区索引（-1 表示无此节区） */
     int              sh_text;
@@ -228,20 +230,20 @@ static void error(const char *fmt, const char *arg) {
  *  文件 I/O
  * ═══════════════════════════════════════════════════════════════════ */
 
-static unsigned char *read_whole_file(const char *path, long *out_size) {
+static unsigned char *read_whole_file(const char *path, int64_t *out_size) {
     int fd = __openat(AT_FDCWD, path, O_RDONLY, 0);
     if (fd < 0) error("cannot open input file", path);
 
-    long size = __lseek(fd, 0, SEEK_END);
+    int64_t size = __lseek(fd, 0, SEEK_END);
     if (size < 0) { __close(fd); error("cannot seek input file", path); }
     __lseek(fd, 0, SEEK_SET);
 
     unsigned char *buf = (unsigned char *)tlibc_malloc(size + 64);
     if (!buf) { __close(fd); error("out of memory reading", path); }
 
-    long total = 0;
+    int64_t total = 0;
     while (total < size) {
-        long got = __read(fd, buf + total, size - total);
+        int64_t got = __read(fd, buf + total, size - total);
         if (got <= 0) break;
         total += got;
     }
@@ -573,7 +575,7 @@ static void read_archive(const char *path) {
     a->sym_count = 0;
     a->raw_symtab = NULL;
 
-    long fsz;
+    int64_t fsz;
     unsigned char *buf = read_whole_file(path, &fsz);
 
     /* ── 校验 magic ── */
@@ -770,8 +772,8 @@ static void merge_sections(void) {
         merged_bss_size = align_up(merged_bss_size, 32);
     }
 
-    text_addr = BASE_ADDR;
-    data_addr = text_addr + merged_text_size;
+    text_addr = BASE_ADDR + (output_pe ? PAGE_SIZE : 0);
+    data_addr = text_addr + (output_pe ? align_up(merged_text_size, PAGE_SIZE) : merged_text_size);
     bss_addr  = data_addr + merged_data_size;
 
     for (int i = 0; i < input_count; i++) {
@@ -935,6 +937,7 @@ static void apply_one_rela(InputFile *f,
         case 1: { /* R_X86_64_64 — S + A */
             uint64_t val = S + (int64_t)r_addend;
             w64(merged_buf + patch_off, val);
+            if (output_pe) pe_record_relocation(P);
             break;
         }
         case 2:  /* R_X86_64_PC32 */
@@ -944,6 +947,7 @@ static void apply_one_rela(InputFile *f,
             break;
         }
         case 10: { /* R_X86_64_32 S + A，零扩展 */
+            if (output_pe) error("PE target requires 64-bit absolute addresses", NULL);
             uint64_t val = S + (int64_t)r_addend;
             w32(merged_buf + patch_off, (uint32_t)(val & 0xFFFFFFFF));
             break;
@@ -1127,11 +1131,16 @@ static void write_output(const char *path) {
  *  入口
  * ═══════════════════════════════════════════════════════════════════ */
 
+#include "pe_write.c"
+
 int main(int argc, char **argv) {
     output_path = "a.out";
 
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
+        if (strcmp(argv[i], "--pe") == 0) {
+            output_pe = 1;
+            entry_sym_name = "toyc_windows_start";
+        } else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
             output_path = argv[++i];
         } else if (strcmp(argv[i], "-e") == 0 && i + 1 < argc) {
             entry_sym_name = argv[++i];
@@ -1153,6 +1162,7 @@ int main(int argc, char **argv) {
 
     /* ── 从归档延迟加载需要的成员 ── */
     lazy_load_archives();
+    if (output_pe) pe_add_imports();
 
     /* 1) 段合并 */
     merge_sections();
@@ -1202,7 +1212,8 @@ int main(int argc, char **argv) {
     apply_relocations();
 
     /* 5) 写输出 */
-    write_output(output_path);
+    if (output_pe) pe_write_output(output_path);
+    else write_output(output_path);
 
     return 0;
 }

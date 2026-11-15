@@ -25,6 +25,10 @@
 
 #include "toyc_need.h"
 
+#ifdef _WIN32
+#include "../platform/windows/tool_runtime.c"
+#else
+
 /* ── syscall 包装 ── */
 
 long __write(int fd, const void *buf, size_t len)
@@ -70,6 +74,8 @@ int __munmap(void *addr, size_t length)
     return (int)syscall(SYS_munmap, addr, length);
 }
 
+#endif
+
 /* ── 字符串函数 ── */
 
 int strcmp(const char *s1, const char *s2)
@@ -96,7 +102,7 @@ void *__memset(void *dst, int val, size_t n)
 
 #define MALLOC_HDR_SZ (sizeof(size_t))
 
-void *tlibc_malloc(unsigned long size)
+void *tlibc_malloc(size_t size)
 {
     if (size == 0) size = 1;
     void *addr = __mmap(0, size + MALLOC_HDR_SZ,
@@ -263,7 +269,11 @@ void __printf(const char *fmt, ...)
             break;
         case 'f':
         case 'F':
+#if defined(_WIN32) && !defined(__TOYC_TARGET__)
+            print_double(1, __builtin_va_arg(ap, double));
+#else
             print_double(1, _tcc_va_double((struct _tcc_valist *)&ap));
+#endif
             break;
         case '%':
             __write(1, "%", 1);
@@ -316,7 +326,11 @@ void __eprintf(const char *fmt, ...)
             break;
         case 'f':
         case 'F':
+#if defined(_WIN32) && !defined(__TOYC_TARGET__)
+            print_double(2, __builtin_va_arg(ap, double));
+#else
             print_double(2, _tcc_va_double((struct _tcc_valist *)&ap));
+#endif
             break;
         case '%':
             __write(2, "%", 1);
@@ -332,13 +346,13 @@ void __eprintf(const char *fmt, ...)
 }
 
 /* gcc -nostdlib -ffreestanding may emit memcpy/memset for struct copies */
-void *memcpy(void *dest, const void *src, unsigned long n) {
+void *memcpy(void *dest, const void *src, size_t n) {
     unsigned char *d = dest;
     const unsigned char *s = src;
     while (n--) *d++ = *s++;
     return dest;
 }
-void *memset(void *s, int c, unsigned long n) {
+void *memset(void *s, int c, size_t n) {
     unsigned char *p = s;
     while (n--) *p++ = (unsigned char)c;
     return s;
