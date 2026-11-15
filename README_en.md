@@ -2,6 +2,8 @@
 
 [中文](README.md)
 
+Linux x64 / Windows x64 support is being developed. Native Windows host tools and Toyc-generated PE console programs have a prototype path, including a minimal static runtime, shell and basic tools. See [build instructions and limits](docs/windows.md). The PE target retains Toyc's LP64/SysV internal ABI; it is not MSVC/COFF compatible. Full Tinylibc and Cscript Windows ports remain future work.
+
 Toyc is a small, self-hosting C toolchain for Linux x86_64, descended from
 [Tinylibc](https://github.com/WHU-SC7/Tinylibc) and ToyCCompiler. The toolchain
 does not link libc; its runtime calls the Linux kernel directly. The repository

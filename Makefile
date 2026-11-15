@@ -14,6 +14,7 @@
 #     make self-app               用 toyc 编译所有 app
 #     make self-app-<name>        用 toyc 编译单个 app
 #     make app-cscript            构建 Cscript 和 MP3 播放器
+#     make userland               Toyc 编译 Linux 最小 Shell/coreutils；Windows 见 windows/BuildUserland.ps1
 #
 #   测试
 #     make test                   常规测试（toyc 编译 + toyld 链接）
@@ -102,6 +103,8 @@ TOYAR_C_OBJS := $(addprefix $(BUILD)/, $(TOYAR_C_SRCS:.c=.o))
 TOYAR_OBJS   := $(TOYAR_C_OBJS) $(BUILD)/toyc_rt_start.o
 
 ALL_OBJS := $(sort $(TOYC_OBJS) $(TOYAS_OBJS) $(TOYPP_OBJS) $(TOYLD_OBJS) $(TOYAR_OBJS))
+
+$(BUILD)/toyld.o: $(SRC)/pe_write.c
 
 # ─── 目录创建 ──────────────────────────────────────────────────
 
@@ -731,10 +734,23 @@ LIBC_OBJS     := $(LIBC_C_OBJS) $(LIBC_ASM_OBJS)
 # ─── App 源文件列表 ─────────────────────────────────────────────
 
 CSCRIPT_SRCS := $(wildcard app/cscript/*.c)
-APP_SRCS    := $(filter-out $(CSCRIPT_SRCS),$(shell find $(APP_DIR) -name '*.c' | LANG=C sort))
+USERLAND_SRCS := $(wildcard app/userland/*.c)
+APP_SRCS    := $(filter-out $(CSCRIPT_SRCS) $(USERLAND_SRCS),$(shell find $(APP_DIR) -name '*.c' | LANG=C sort))
 APP_NAMES   := $(sort $(basename $(notdir $(APP_SRCS))))
 APP_OBJS    := $(foreach src,$(APP_SRCS),$(BUILD)/$(notdir $(basename $(src))).o)
 APP_TARGETS := $(foreach name,$(APP_NAMES),$(BUILD)/$(name))
+
+# Small ordinary-main programs shared by Linux and the Windows PE prototype.
+.PHONY: userland
+userland: all
+	mkdir -p $(BUILD)/userland
+	$(BUILD)/toyc platform/linux/user_runtime.c -o $(BUILD)/userland/runtime.o
+	$(BUILD)/toyas platform/linux/user_start.S -o $(BUILD)/userland/start.o
+	@set -e; for source in $(USERLAND_SRCS); do \
+	    name=$$(basename $$source .c); \
+	    $(BUILD)/toyc $$source -o $(BUILD)/userland/$$name.o; \
+	    $(BUILD)/toyld $(BUILD)/userland/start.o $(BUILD)/userland/runtime.o $(BUILD)/userland/$$name.o -o $(BUILD)/userland/$$name; \
+	done
 
 # ─── 库编译规则 ────────────────────────────────────────────────
 
