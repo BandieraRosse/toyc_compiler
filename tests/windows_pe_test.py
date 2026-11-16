@@ -44,9 +44,12 @@ def main():
 char *message = "relocation works";
 long wide = 0x123456789abcdef0;
 int main(int argc, char **argv) {
-    int fd;
+    int fd, descriptors[2];
     if (wide != 0x123456789abcdef0 || argc != 2) return 10;
-    fd = __openat(AT_FDCWD, argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    /* Array lvalue leaves a Toyc temporary across the imported API call.
+     * The Windows bridge must align its own stack, including stack arguments. */
+    descriptors[0] = __openat(AT_FDCWD, argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    fd = descriptors[0];
     if (fd < 0) return 11;
     if (__write(fd, message, strlen(message)) != strlen(message)) return 12;
     if (__close(fd)) return 13;

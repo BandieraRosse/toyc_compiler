@@ -30,3 +30,13 @@
 #define FindFirstFileW __win_FindFirstFileW
 #define FindNextFileW __win_FindNextFileW
 #define FindClose __win_FindClose
+#define GetEnvironmentVariableW __win_GetEnvironmentVariableW
+#define SetEnvironmentVariableW __win_SetEnvironmentVariableW
+#define SetStdHandle __win_SetStdHandle
+#define DuplicateHandle __win_DuplicateHandle
+#define CreatePipe __win_CreatePipe
+#define SetHandleInformation __win_SetHandleInformation
+#define InitializeProcThreadAttributeList __win_InitializeProcThreadAttributeList
+#define UpdateProcThreadAttribute __win_UpdateProcThreadAttribute
+#define DeleteProcThreadAttributeList __win_DeleteProcThreadAttributeList
+#define TerminateProcess __win_TerminateProcess

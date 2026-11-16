@@ -39,6 +39,8 @@ WIN_IMPORT int MoveFileW(const WinChar *, const WinChar *);
 WIN_IMPORT WinHandle FindFirstFileW(const WinChar *, void *);
 WIN_IMPORT int FindNextFileW(WinHandle, void *);
 WIN_IMPORT int FindClose(WinHandle);
+WIN_IMPORT WinDword GetEnvironmentVariableW(const WinChar *, WinChar *, WinDword);
+WIN_IMPORT int SetEnvironmentVariableW(const WinChar *, const WinChar *);
 
 static WinHandle tool_files[256];
 static WinHandle tool_handle(int fd)
@@ -185,6 +187,8 @@ int toy_rename(const char *source, const char *dest)
 int toy_list(const char *path)
 {
     int len = strlen(path), result = -1;
+    WinChar color_name[12]={'T','O','Y','C','_','C','O','L','O','R','S',0},color_value[4];
+    int colors=GetEnvironmentVariableW(color_name,color_value,4)==1&&color_value[0]=='1';
     char *pattern = 0, *name = 0;
     WinChar *wide = 0;
     unsigned char *entry = 0;
@@ -203,7 +207,12 @@ int toy_list(const char *path)
         WinChar *filename = (WinChar *)(entry + 44);
         if (filename[0] == '.' && (!filename[1] || (filename[1] == '.' && !filename[2]))) continue;
         int n = WideCharToMultiByte(65001, 0, filename, -1, name, 2048, 0, 0);
-        if (!n || __write(1, name, n - 1) != n - 1 || __write(1, "\n", 1) != 1) { result = -1; break; }
+        int directory=(*(WinDword *)entry&16)!=0;
+        if(colors&&n>0){
+            const char *style=directory?"\033[1;34m":n>5&&!strcmp(name+n-5,".exe")?"\033[32m":n>3&&(!strcmp(name+n-3,".c")||!strcmp(name+n-3,".h"))?"\033[36m":"\033[0m";
+            __write(1,style,strlen(style));
+        }
+        if (!n || __write(1, name, n - 1) != n - 1 || (colors&&directory&&__write(1,"/",1)!=1) || (colors&&__write(1,"\033[0m",4)!=4) || __write(1, "\n", 1) != 1) { result = -1; break; }
     } while (FindNextFileW(handle, entry));
     if (result == 0 && GetLastError() != 18) result = -1;
 done_list:
@@ -211,29 +220,61 @@ done_list:
     tlibc_free(pattern); tlibc_free(name); tlibc_free(entry); tlibc_free(wide);
     return result;
 }
-int toy_run(int argc, char **argv)
+int toy_bindir(char *data, int capacity)
+{
+    WinChar *wide = tlibc_malloc(65536);
+    WinDword n;
+    int result = -1;
+    if (!wide) return -1;
+    n = GetModuleFileNameW(0, wide, 32768);
+    if (!n || n >= 32768) goto bindir_done;
+    while (n && wide[n - 1] != '/' && wide[n - 1] != '\\') --n;
+    wide[n] = 0;
+    if (WideCharToMultiByte(65001, 0, wide, -1, data, capacity, 0, 0)) result = strlen(data);
+bindir_done:
+    tlibc_free(wide); return result;
+}
+int toy_path_get(char *data, int capacity)
+{
+    WinChar *name = tool_wide("PATH"), *wide = tlibc_malloc(65536);
+    int result = -1;
+    WinDword n;
+    if (!name || !wide) goto path_get_done;
+    n = GetEnvironmentVariableW(name, wide, 32768);
+    if (!n) {
+        if (GetLastError() == 203) result = toy_bindir(data, capacity);
+        else if (capacity > 0) { data[0] = 0; result = 0; }
+    } else if (n < 32768 && WideCharToMultiByte(65001, 0, wide, -1, data, capacity, 0, 0)) result = strlen(data);
+path_get_done:
+    tlibc_free(name); tlibc_free(wide); return result;
+}
+int toy_path_set(const char *path)
+{
+    WinChar *name = tool_wide("PATH"), *wide = tool_wide(path);
+    int result = name && wide && SetEnvironmentVariableW(name, wide) ? 0 : -1;
+    tlibc_free(name); tlibc_free(wide); return result;
+}
+static int toy_spawn_path(const char *path, int argc, char **argv, int *started)
 {
     WinChar *exe = 0, *command = 0;
     char *quoted = 0;
     unsigned char *startup = 0, *process = 0;
-    WinDword status = 126, length;
+    WinDword status = 126;
     int at = 0, ok = 0;
     if (argc < 1 || !argv || !argv[0] || !argv[0][0]) return 127;
-    exe = tlibc_malloc(65536);
+    {
+        int n = strlen(path), has_suffix = n >= 4 && path[n - 4] == '.' &&
+            (path[n - 3] == 'e' || path[n - 3] == 'E') &&
+            (path[n - 2] == 'x' || path[n - 2] == 'X') && (path[n - 1] == 'e' || path[n - 1] == 'E');
+        char *filename = tlibc_malloc(n + 5);
+        if (!filename) goto done;
+        for (int i = 0; i <= n; ++i) filename[i] = path[i];
+        if (!has_suffix) { filename[n++] = '.'; filename[n++] = 'e'; filename[n++] = 'x'; filename[n++] = 'e'; filename[n] = 0; }
+        exe = tool_wide(filename); tlibc_free(filename);
+    }
     quoted = tlibc_malloc(65536);
     startup = tlibc_malloc(104); process = tlibc_malloc(24);
     if (!exe || !quoted || !startup || !process) goto done;
-    length = GetModuleFileNameW(0, exe, 32768);
-    if (!length || length >= 32768) goto done;
-    while (length && exe[length - 1] != '/' && exe[length - 1] != '\\') --length;
-    for (int i = 0; argv[0][i]; ++i) {
-        char c = argv[0][i];
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '_' || c == '-')) { status = 127; goto done; }
-        if (length >= 32760) goto done;
-        exe[length++] = c;
-    }
-    exe[length++] = '.'; exe[length++] = 'e'; exe[length++] = 'x'; exe[length++] = 'e'; exe[length] = 0;
     for (int i = 0; i < argc; ++i) {
         const char *s = argv[i];
         if (at > 65000) goto done;
@@ -259,15 +300,21 @@ int toy_run(int argc, char **argv)
     *(WinHandle *)(startup + 80) = GetStdHandle((WinDword)-10);
     *(WinHandle *)(startup + 88) = GetStdHandle((WinDword)-11);
     *(WinHandle *)(startup + 96) = GetStdHandle((WinDword)-12);
-    if (!CreateProcessW(exe, command, 0, 0, 1, 0, 0, 0, startup, process)) { status = 127; goto done; }
+    if (!CreateProcessW(exe, command, 0, 0, 1, 0, 0, 0, startup, process)) {
+        WinDword error = GetLastError();
+        status = error == 2 || error == 3 ? 127 : 126; goto done;
+    }
     ok = 1;
     if (WaitForSingleObject(*(WinHandle *)process, 0xffffffff) != 0 ||
         !GetExitCodeProcess(*(WinHandle *)process, &status)) status = 126;
 done:
     if (ok) { CloseHandle(*(WinHandle *)process); CloseHandle(*(WinHandle *)(process + 8)); }
     tlibc_free(command); tlibc_free(quoted); tlibc_free(exe); tlibc_free(startup); tlibc_free(process);
-    return (int)status;
+    *started = ok;
+    return ok ? (int)status : -(int)status;
 }
+
+#include "../user_path.c"
 
 extern int main(int argc, char **argv);
 /* GCC's main hook; these C tools have no constructor/destructor sections. */

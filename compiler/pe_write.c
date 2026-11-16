@@ -3,7 +3,8 @@
  * imported integer/pointer APIs cross generated Microsoft x64 ABI thunks.
  * No COFF, external CRT, DLL output, SEH or PDB support in this prototype.
  */
-#define PE_IMPORT_COUNT 28
+#define PE_IMPORT_COUNT 52
+#define PE_IMPORT_BYTES 16384
 #define PE_MAX_RELOCS 65536
 static const char *pe_import_names[PE_IMPORT_COUNT] = {
     "GetStdHandle", "ReadFile", "WriteFile", "CreateFileW", "CloseHandle",
@@ -12,20 +13,31 @@ static const char *pe_import_names[PE_IMPORT_COUNT] = {
     "CommandLineToArgvW", "LocalFree", "GetLastError", "CreateProcessW",
     "WaitForSingleObject", "GetExitCodeProcess", "GetModuleFileNameW", "SetCurrentDirectoryW",
     "GetCurrentDirectoryW", "CreateDirectoryW", "DeleteFileW", "RemoveDirectoryW",
-    "MoveFileW", "FindFirstFileW", "FindNextFileW", "FindClose"
+    "MoveFileW", "FindFirstFileW", "FindNextFileW", "FindClose",
+    "GetEnvironmentVariableW", "SetEnvironmentVariableW",
+    "CreatePipe", "SetHandleInformation", "CreateJobObjectW", "SetInformationJobObject",
+    "AssignProcessToJobObject", "ResumeThread", "TerminateProcess", "PeekNamedPipe",
+    "Sleep", "GetTickCount64", "MoveFileExW", "GetCurrentProcessId",
+    "InitializeProcThreadAttributeList", "UpdateProcThreadAttribute", "DeleteProcThreadAttributeList",
+    "GetFileAttributesW", "CreateNamedPipeW", "CreateEventW", "GetOverlappedResult", "CancelIoEx",
+    "SetStdHandle", "DuplicateHandle"
 };
 static InputFile *pe_import_object;
 static uint32_t *pe_relocs;
 static int pe_reloc_count;
 static const unsigned char pe_thunk[] = {
-    0x48,0x83,0xec,0x68,
+    /* Expressions may leave temporaries on the Toyc stack. Align the Windows
+     * call independently, retaining the exact incoming stack for arguments
+     * seven through ten and for return. r11 is caller-saved in both ABIs. */
+    0x49,0x89,0xe3, 0x48,0x83,0xe4,0xf0, 0x48,0x83,0xec,0x70,
+    0x4c,0x89,0x5c,0x24,0x60,
     0x4c,0x89,0x44,0x24,0x20, 0x4c,0x89,0x4c,0x24,0x28,
-    0x48,0x8b,0x44,0x24,0x70, 0x48,0x89,0x44,0x24,0x30,
-    0x48,0x8b,0x44,0x24,0x78, 0x48,0x89,0x44,0x24,0x38,
-    0x48,0x8b,0x84,0x24,0x80,0,0,0, 0x48,0x89,0x44,0x24,0x40,
-    0x48,0x8b,0x84,0x24,0x88,0,0,0, 0x48,0x89,0x44,0x24,0x48,
+    0x49,0x8b,0x43,0x08, 0x48,0x89,0x44,0x24,0x30,
+    0x49,0x8b,0x43,0x10, 0x48,0x89,0x44,0x24,0x38,
+    0x49,0x8b,0x43,0x18, 0x48,0x89,0x44,0x24,0x40,
+    0x49,0x8b,0x43,0x20, 0x48,0x89,0x44,0x24,0x48,
     0x49,0x89,0xc9, 0x49,0x89,0xd0, 0x48,0x89,0xf2, 0x48,0x89,0xf9,
-    0xff,0x15,0,0,0,0, 0x48,0x83,0xc4,0x68,0xc3
+    0xff,0x15,0,0,0,0, 0x48,0x8b,0x64,0x24,0x60,0xc3
 };
 static void pe_record_relocation(uint64_t address)
 {
@@ -48,7 +60,7 @@ static void pe_add_imports(void)
     f->text_data = tlibc_malloc(f->text_size);
     f->sym_count = PE_IMPORT_COUNT + 1;
     f->syms_raw = tlibc_malloc(f->sym_count * 24);
-    f->strtab_data = tlibc_malloc(2048);
+    f->strtab_data = tlibc_malloc(4096);
     if (!f->text_data || !f->syms_raw || !f->strtab_data) error("out of memory", NULL);
     for (int i = 0; i < PE_IMPORT_COUNT; ++i) {
         unsigned char *sym = f->syms_raw + (i + 1) * 24;
@@ -76,10 +88,10 @@ static void pe_write_output(const char *path)
     int data_raw = align_up(merged_data_size, 512);
     int data_rva = (int)(data_addr - BASE_ADDR);
     int import_rva = align_up(data_rva + merged_data_size + merged_bss_size, 4096);
-    int reloc_rva = import_rva + 8192;
+    int reloc_rva = import_rva + PE_IMPORT_BYTES;
     int reloc_size = (pe_reloc_count ? pe_reloc_count : 1) * 12;
     int reloc_raw = align_up(reloc_size, 512);
-    int total = 1024 + text_raw + data_raw + 8192 + reloc_raw;
+    int total = 1024 + text_raw + data_raw + PE_IMPORT_BYTES + reloc_raw;
     unsigned char *b = tlibc_malloc(total);
     unsigned char *o, *section, *imports, *relocs;
     int cursor = 1024;
@@ -89,7 +101,7 @@ static void pe_write_output(const char *path)
     w16(b + 132, 0x8664); w16(b + 134, 4);
     w16(b + 148, 240); w16(b + 150, 0x22);
     o = b + 152;
-    w16(o, 0x20b); w32(o + 4, text_raw); w32(o + 8, data_raw + 8192 + reloc_raw);
+    w16(o, 0x20b); w32(o + 4, text_raw); w32(o + 8, data_raw + PE_IMPORT_BYTES + reloc_raw);
     w32(o + 12, merged_bss_size); w32(o + 16, (uint32_t)(entry_addr - BASE_ADDR));
     w32(o + 20, 4096); w64(o + 24, BASE_ADDR);
     w32(o + 32, 4096); w32(o + 36, 512);
@@ -101,7 +113,7 @@ static void pe_write_output(const char *path)
     w64(o + 88, 1024 * 1024); w64(o + 96, 4096); w32(o + 108, 16);
     w32(o + 120, import_rva); w32(o + 124, (PE_IMPORT_COUNT + 1) * 20);
     w32(o + 152, reloc_rva); w32(o + 156, reloc_size);
-    w32(o + 208, import_rva + 2048); w32(o + 212, PE_IMPORT_COUNT * 16);
+    w32(o + 208, import_rva + 4096); w32(o + 212, PE_IMPORT_COUNT * 16);
     section = o + 240;
     pe_section(section, ".text", merged_text_size, 4096, text_raw, cursor, 0x60000020);
     for (int i = 0; i < merged_text_size; ++i) b[cursor + i] = merged_text[i];
@@ -109,25 +121,25 @@ static void pe_write_output(const char *path)
     pe_section(section + 40, ".data", merged_data_size + merged_bss_size, data_rva, data_raw, cursor, 0xc0000040);
     for (int i = 0; i < merged_data_size; ++i) b[cursor + i] = merged_data[i];
     cursor += data_raw;
-    pe_section(section + 80, ".idata", 8192, import_rva, 8192, cursor, 0xc0000040);
+    pe_section(section + 80, ".idata", PE_IMPORT_BYTES, import_rva, PE_IMPORT_BYTES, cursor, 0xc0000040);
     imports = b + cursor;
     for (int i = 0; i < PE_IMPORT_COUNT; ++i) {
         const char *dll = i == 12 ? "SHELL32.dll" : "KERNEL32.dll";
-        int name_offset = 4096 + i * 96;
+        int name_offset = 6144 + i * 96;
         int dll_offset = name_offset + 64;
         unsigned char *d = imports + i * 20;
         int thunk_offset = pe_import_object->text_merge_off + i * sizeof(pe_thunk);
-        int patch = thunk_offset + sizeof(pe_thunk) - 9;
+        int patch = thunk_offset + sizeof(pe_thunk) - 10;
         uint64_t next_ip = text_addr + patch + 4;
-        w32(d, import_rva + 1024 + i * 16); w32(d + 12, import_rva + dll_offset);
-        w32(d + 16, import_rva + 2048 + i * 16);
-        w64(imports + 1024 + i * 16, import_rva + name_offset);
+        w32(d, import_rva + 2048 + i * 16); w32(d + 12, import_rva + dll_offset);
+        w32(d + 16, import_rva + 4096 + i * 16);
         w64(imports + 2048 + i * 16, import_rva + name_offset);
+        w64(imports + 4096 + i * 16, import_rva + name_offset);
         for (int j = 0; pe_import_names[i][j]; ++j) imports[name_offset + 2 + j] = pe_import_names[i][j];
         for (int j = 0; dll[j]; ++j) imports[dll_offset + j] = dll[j];
-        w32(b + 1024 + patch, (uint32_t)(BASE_ADDR + import_rva + 2048 + i * 16 - next_ip));
+        w32(b + 1024 + patch, (uint32_t)(BASE_ADDR + import_rva + 4096 + i * 16 - next_ip));
     }
-    cursor += 8192;
+    cursor += PE_IMPORT_BYTES;
     pe_section(section + 120, ".reloc", reloc_size, reloc_rva, reloc_raw, cursor, 0x42000040);
     relocs = b + cursor;
     for (int i = 0; i < (pe_reloc_count ? pe_reloc_count : 1); ++i) {
