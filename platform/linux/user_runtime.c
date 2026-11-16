@@ -8,6 +8,8 @@ void toy_linux_start(int argc, char **argv, char **environment)
     toy_environment = environment;
     __exit(main(argc, argv));
 }
+int toy_resolve_path(const char *path,char *data,int capacity)
+{int n=strlen(path);if(n>=capacity)return -1;for(int i=0;i<=n;i++)data[i]=path[i];return 0;}
 int toy_chdir(const char *path) { return syscall(80, path); }
 int toy_getcwd(char *data, int capacity) { return syscall(79, data, capacity) > 0 ? 0 : -1; }
 int toy_mkdir(const char *path) { return syscall(83, path, 0755); }

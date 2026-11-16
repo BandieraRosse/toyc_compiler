@@ -43,6 +43,7 @@ WIN_IMPORT WinDword GetEnvironmentVariableW(const WinChar *, WinChar *, WinDword
 WIN_IMPORT int SetEnvironmentVariableW(const WinChar *, const WinChar *);
 
 static WinHandle tool_files[256];
+static WinChar *tool_file_wide(const char *path);
 static WinHandle tool_handle(int fd)
 {
     if (fd < 0 || fd >= 256) return (WinHandle)-1;
@@ -67,7 +68,7 @@ int __openat(int dirfd, const char *path, int flags, int mode)
 {
     WinChar *wide;
     WinHandle handle;
-    int count, fd;
+    int fd;
     WinDword access = (flags & O_RDWR) ? 0xc0000000 : ((flags & O_WRONLY) ? 0x40000000 : 0x80000000);
     WinDword creation = (flags & O_CREAT) ? ((flags & O_TRUNC) ? 2 : 4) : ((flags & O_TRUNC) ? 5 : 3);
     if ((flags & (O_CREAT | O_EXCL)) == (O_CREAT | O_EXCL)) creation = 1;
@@ -75,15 +76,10 @@ int __openat(int dirfd, const char *path, int flags, int mode)
     if (dirfd != AT_FDCWD || !path) return -1;
     for (fd = 3; fd < 256 && tool_files[fd]; ++fd) {}
     if (fd == 256) return -1;
-    count = MultiByteToWideChar(65001, 8, path, -1, 0, 0);
-    if (!count) return -1;
-    wide = VirtualAlloc(0, (size_t)count * 2, 0x3000, 4);
+    wide = tool_file_wide(path);
     if (!wide) return -1;
-    if (!MultiByteToWideChar(65001, 8, path, -1, wide, count)) {
-        VirtualFree(wide, 0, 0x8000); return -1;
-    }
     handle = CreateFileW(wide, access, 7, 0, creation, 0x80, 0);
-    VirtualFree(wide, 0, 0x8000);
+    tlibc_free(wide);
     if (handle == (WinHandle)-1) return -1;
     if ((flags & O_APPEND) && !SetFilePointerEx(handle, 0, 0, 2)) {
         CloseHandle(handle); return -1;
@@ -143,9 +139,15 @@ static WinChar *tool_wide(const char *text)
     if (!MultiByteToWideChar(65001, 8, text, -1, wide, n)) { tlibc_free(wide); return 0; }
     return wide;
 }
+#include "path_guard.c"
+int toy_resolve_path(const char *path,char *data,int capacity)
+{
+    WinChar *wide=tool_file_wide(path);if(!wide)return -1;
+    int ok=WideCharToMultiByte(65001,0,wide,-1,data,capacity,0,0);tlibc_free(wide);return ok?0:-1;
+}
 int toy_chdir(const char *path)
 {
-    WinChar *wide = tool_wide(path);
+    WinChar *wide = tool_guard_wide(path,1);
     int result;
     if (!wide) return -1;
     result = SetCurrentDirectoryW(wide);
@@ -167,7 +169,7 @@ int toy_getcwd(char *data, int capacity)
 }
 static int tool_path_action(const char *path, int action)
 {
-    WinChar *wide = tool_wide(path);
+    WinChar *wide = tool_file_wide(path);
     int ok;
     if (!wide) return -1;
     if (action == 0) ok = CreateDirectoryW(wide, 0);
@@ -180,12 +182,14 @@ int toy_unlink(const char *path) { return tool_path_action(path, 1); }
 int toy_rmdir(const char *path) { return tool_path_action(path, 2); }
 int toy_rename(const char *source, const char *dest)
 {
-    WinChar *a = tool_wide(source), *b = tool_wide(dest);
+    WinChar *a = tool_file_wide(source), *b = tool_file_wide(dest);
     int result = a && b && MoveFileW(a, b);
     tlibc_free(a); tlibc_free(b); return result ? 0 : -1;
 }
 int toy_list(const char *path)
 {
+    char *resolved=tlibc_malloc(32768);if(!resolved)return -1;
+    if(toy_resolve_path(path,resolved,32768)){tlibc_free(resolved);return -1;}path=resolved;
     int len = strlen(path), result = -1;
     WinChar color_name[12]={'T','O','Y','C','_','C','O','L','O','R','S',0},color_value[4];
     int colors=GetEnvironmentVariableW(color_name,color_value,4)==1&&color_value[0]=='1';
@@ -193,7 +197,7 @@ int toy_list(const char *path)
     WinChar *wide = 0;
     unsigned char *entry = 0;
     WinHandle handle = (WinHandle)-1;
-    if (len > 32000) return -1;
+    if (len > 32000) {tlibc_free(resolved);return -1;}
     pattern = tlibc_malloc(len + 3); name = tlibc_malloc(2048); entry = tlibc_malloc(592);
     if (!pattern || !name || !entry) goto done_list;
     for (int i = 0; i < len; ++i) pattern[i] = path[i];
@@ -217,7 +221,7 @@ int toy_list(const char *path)
     if (result == 0 && GetLastError() != 18) result = -1;
 done_list:
     if (handle != (WinHandle)-1) FindClose(handle);
-    tlibc_free(pattern); tlibc_free(name); tlibc_free(entry); tlibc_free(wide);
+    tlibc_free(pattern); tlibc_free(name); tlibc_free(entry); tlibc_free(wide);tlibc_free(resolved);
     return result;
 }
 int toy_bindir(char *data, int capacity)
@@ -250,7 +254,7 @@ path_get_done:
 }
 int toy_path_set(const char *path)
 {
-    WinChar *name = tool_wide("PATH"), *wide = tool_wide(path);
+    WinChar *name = tool_wide("PATH"), *wide = tool_search_wide(path);
     int result = name && wide && SetEnvironmentVariableW(name, wide) ? 0 : -1;
     tlibc_free(name); tlibc_free(wide); return result;
 }
@@ -270,7 +274,7 @@ static int toy_spawn_path(const char *path, int argc, char **argv, int *started)
         if (!filename) goto done;
         for (int i = 0; i <= n; ++i) filename[i] = path[i];
         if (!has_suffix) { filename[n++] = '.'; filename[n++] = 'e'; filename[n++] = 'x'; filename[n++] = 'e'; filename[n] = 0; }
-        exe = tool_wide(filename); tlibc_free(filename);
+        exe = tool_file_wide(filename); tlibc_free(filename);
     }
     quoted = tlibc_malloc(65536);
     startup = tlibc_malloc(104); process = tlibc_malloc(24);

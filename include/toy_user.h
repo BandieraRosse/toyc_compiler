@@ -14,6 +14,8 @@ int toy_path_set(const char *path);
 int toy_bindir(char *data, int capacity);
 int toy_chdir(const char *path);
 int toy_getcwd(char *data, int capacity);
+/* Resolve an ordinary file path; Windows SS mode prevents accidental root escape. */
+int toy_resolve_path(const char *path,char *data,int capacity);
 int toy_list(const char *path);
 int toy_mkdir(const char *path);
 int toy_unlink(const char *path);

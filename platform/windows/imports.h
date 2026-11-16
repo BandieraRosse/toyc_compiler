@@ -31,6 +31,7 @@
 #define FindNextFileW __win_FindNextFileW
 #define FindClose __win_FindClose
 #define GetEnvironmentVariableW __win_GetEnvironmentVariableW
+#define GetFileAttributesW __win_GetFileAttributesW
 #define SetEnvironmentVariableW __win_SetEnvironmentVariableW
 #define SetStdHandle __win_SetStdHandle
 #define DuplicateHandle __win_DuplicateHandle
