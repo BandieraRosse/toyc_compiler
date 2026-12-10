@@ -26,9 +26,10 @@ try {
         New-Item -ItemType Directory -Force -Path $destination | Out-Null
         Copy-Item -Path "$root/$dir/*" -Destination $destination -Recurse -Force
     }
-    foreach ($file in @('README.md','README_en.md','Makefile')) {
+    foreach ($file in @('LICENSE','README.md','README_en.md','Makefile')) {
         Copy-Item -LiteralPath "$root/$file" -Destination "$out/source/$file" -Force
     }
+    Copy-Item -LiteralPath "$root/LICENSE" -Destination "$out/LICENSE" -Force
     $revision = & git -C $root rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Cannot identify toolchain revision' }
     $status = @(& git -C $root status --porcelain)
